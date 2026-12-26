@@ -1,6 +1,7 @@
-# 探究者DB（メンバー向けWebページ）
+# 探究タウンアプリ（メンバー向けWebページ）
 
 スプレッドシート「探究者DB」から、メンバーに見せてよい情報だけを取り出して表示するWebページです（GitHub Pages で公開）。
+2026-12 に、ページの名前を「探究者DB」から「探究タウンアプリ」に変えました。この資料の「探究者DB」は、スプレッドシート（シートの名前）のことです。リポジトリの名前とURLは変えていません。
 
 | ファイル | 中身 |
 |---|---|
@@ -11,8 +12,8 @@
 | `gas/member_directory.gs` | データを渡す GAS（Apps Script のファイル `member_directory`）の**控え**。変えたら Apps Script に貼り替える |
 | `tests/member_directory.test.js` | GAS の処理の確認（`node tests/member_directory.test.js`） |
 | `vendor/qrcode.js` | QRコードを作る部品（qrcode-generator 2.0.4、MITライセンス）。もらったまま置いているので、書き換えない |
-| `images/` | 左上のアイコン（Qたん）、タブのアイコン、iPhone の「ホーム画面に追加」のアイコン（探究者DB だけ。`apple-touch-icon.png` は白い背景、`apple-touch-icon-dark.png` は黒い背景で、端末がダークのときに使う。追加したときの設定で決まり、後から自動では変わらない。180×180）。Googleドライブの画像に頼らず、リポジトリに置く |
-| `app.webmanifest` | スマホの「ホーム画面に追加」で、アプリのように開くための設定（名前・開き方・Android のアイコン `images/app-icon-*.png`。`maskable` は機種ごとに丸や四角に切り抜かれるので余白が広い）。iPhone のアイコンは `apple-touch-icon` のほうが使われる |
+| `images/` | 左上のアイコン（Qたん）、タブのアイコン、iPhone の「ホーム画面に追加」のアイコン（探究タウンアプリだけ。`apple-touch-icon.png` は白い背景、`apple-touch-icon-dark.png` は黒い背景で、端末がダークのときに使う。追加したときの設定で決まり、後から自動では変わらない。180×180）。Googleドライブの画像に頼らず、リポジトリに置く |
+| `app.webmanifest` | スマホの「ホーム画面に追加」で、アプリのように開くための設定（名前（`name`）は「探究タウンアプリ」、アイコンの下に出る短い名前（`short_name`）は、途中で切れないよう「探究タウン」・開き方・Android のアイコン `images/app-icon-*.png`。`maskable` は機種ごとに丸や四角に切り抜かれるので余白が広い）。iPhone のアイコンは `apple-touch-icon` のほうが使われる |
 
 ## データの流れ
 
@@ -63,19 +64,19 @@
 
 - メンバーの詳細を開くと「🤝 1on1に誘う」。自分の探究ネーム・理由（任意）・口調をえらぶと、GAS（tankyutown/Tankyutown の `gas/one_on_one.gs`）が
   Claude で「お誘いの下書き」と「話題を3つ」をつくって返す。送るのは本人（コピーして相手のメンバールームへ）。
-- GAS とは `?page=oneonone&action=draft|bridge&pass=…&target=相手の会員番号&self=自分の会員番号&reason=…&tone=…` でやり取りする。合言葉は探究者DBと同じ。
+- GAS とは `?page=oneonone&action=draft|bridge&pass=…&target=相手の会員番号&self=自分の会員番号&reason=…&tone=…` でやり取りする。合言葉は探究タウンアプリと同じ。
 - 使うたびに運営アラートチャンネルに知らせが届く。AI に送る情報・オプトアウト（シートの `AI利用` 列）などの決めごとは tankyutown/Tankyutown の docs/decisions.md #31。
 - 返ってきた文は `textContent` で出す（innerHTML に入れない）。
 
 ## グループ分けツール（`group.html`・運営用）
-- 開くと運営の合言葉を聞かれる（GAS のスクリプト プロパティ `TOWN_TOOLS_PASSPHRASE`。探究者DBの合言葉とは別）。一度入れるとその端末に保存される。
+- 開くと運営の合言葉を聞かれる（GAS のスクリプト プロパティ `TOWN_TOOLS_PASSPHRASE`。探究タウンアプリの合言葉とは別）。一度入れるとその端末に保存される。
 - グループ分けはブラウザの中だけで行う。ランダム1on1の「前にペアになった人を避ける」ための履歴は、GAS（tankyutown/Tankyutown の `gas/town_tools.gs`）が
   スプレッドシートの「ペア履歴」シートに1組1行で持つ。「履歴をリセット」はシートに「--- リセット ---」の行を足す（その行を消せば元に戻る）。
 - 画面を直すときは `group.html` を直して main に入れるだけ（GAS の貼り替えは要らない）。
 
 ## 統計サイト（`staff.html`・運営用）
 
-- 合言葉の画面には「運営用」とだけ出し、「統計」という言葉は使わない（タブの名前も。依頼者の希望）。合言葉が合うと「探究タウンの統計」に変わる。明るさは探究者DBで選んだものに合わせる。- 合言葉は GAS のスクリプト プロパティ `STATS_PASSPHRASE`（探究者DBの合言葉とは別）。一度入れるとその端末に保存される。
+- 合言葉の画面には「運営用」とだけ出し、「統計」という言葉は使わない（タブの名前も。依頼者の希望）。合言葉が合うと「探究タウンの統計」に変わる。明るさは探究タウンアプリで選んだものに合わせる。- 合言葉は GAS のスクリプト プロパティ `STATS_PASSPHRASE`（探究タウンアプリの合言葉とは別）。一度入れるとその端末に保存される。
 - GAS（tankyutown/Tankyutown の `gas/stats.gs`）が集計した数だけを `?page=stats&pass=…` で受け取る。名前などは届かない。
 - タウンニュースの反応・参加人数などは「運営用」だけに出す。「発信用」に出すのは `PUB` の6つ（会員数・イベント・入退会・世代・活動拠点・継続率）だけ（足すときは運営に確かめる）。
 - 「発信用」の画像は、5名未満の項目をほかの項目とまとめて作る（tankyutown/Tankyutown の docs/decisions.md #36。外さない）。

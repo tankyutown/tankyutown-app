@@ -190,7 +190,7 @@ console.log('gas member_directory: OK', keys.length, 'columns');
   assert.ok(old.includes("location.replace('staff.html' + location.search)") && !/統計|集計/.test(old));
   console.log('staff.html: gate OK');
 
-  // iPhone のホーム画面のアイコン（探究者DB だけ）：180×180 で、透明を含まない（PNG の色の種類 2 = 透明なし）
+  // iPhone のホーム画面のアイコン（探究タウンアプリだけ）：180×180 で、透明を含まない（PNG の色の種類 2 = 透明なし）
   assert.ok(html.includes('id="touchIcon" href="images/apple-touch-icon.png"') && !stats.includes('apple-touch-icon'));
   for (const name of ['apple-touch-icon', 'apple-touch-icon-dark']) {
     assert.ok(html.includes(`"images/${name}.png"`));
@@ -201,7 +201,7 @@ console.log('gas member_directory: OK', keys.length, 'columns');
   // アプリのように開く設定：iPhone・Android 共通。書いてあるアイコンが、書いてある大きさで置いてある
   assert.ok(html.includes('<link rel="manifest" href="app.webmanifest">'));
   const app = JSON.parse(fs.readFileSync(__dirname + '/../app.webmanifest', 'utf8'));
-  assert.deepStrictEqual([app.name, app.display, app.start_url, app.scope], ['探究者DB', 'standalone', './', './']);
+  assert.deepStrictEqual([app.name, app.short_name, app.display, app.start_url, app.scope], ['探究タウンアプリ', '探究タウン', 'standalone', './', './']);
   for (const icon of app.icons) {
     const png = fs.readFileSync(__dirname + '/../' + icon.src);
     assert.strictEqual(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, icon.sizes);
