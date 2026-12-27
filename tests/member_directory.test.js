@@ -43,7 +43,7 @@ console.log('gas member_directory: OK', keys.length, 'columns');
     Session: { getScriptTimeZone: () => 'Asia/Tokyo' },
   };
   const names = Object.keys(stubs);
-  const g = new Function(...names, src + '; return {getMemberDirectoryJson, checkPassphrase, doGet, buildEventList};')(...names.map(n => stubs[n]));
+  const g = new Function(...names, src + '; return {getMemberDirectoryJson, checkPassphrase, doGet, buildEventList, buildCalendar};')(...names.map(n => stubs[n]));
   const call = (e) => JSON.parse(g.getMemberDirectoryJson(e).text);
 
   assert.deepStrictEqual(call(undefined), { error: 'no_request' });
@@ -77,6 +77,28 @@ console.log('gas member_directory: OK', keys.length, 'columns');
     assert.deepStrictEqual(out.kinds.map(k => [k.name, k.about, k.events.map(e => e.title).join()]),
       [['先頭', '', 'T6'], ['トーク', 'おしゃべりの会', 'T4,T3'], ['その他', '', 'T2,T1']]);
     assert.deepStrictEqual(Object.keys(out.kinds[0].events[0]), ['when', 'title', 'place', 'text', 'flyer']);   // Notion のIDなどは渡さない
+  }
+  // カレンダー：メンバー一覧と同じ合言葉。違うときはシートを読まない
+  {
+    const before = sheetReads;
+    assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'calendar', pass: 'ちがう合言葉です' } }).text), { error: 'wrong_passphrase' });
+    assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'calendar' } }).text), { error: 'wrong_passphrase' });
+    assert.strictEqual(sheetReads, before);
+    const cal = [['ID', '日時', '終わり', 'タイトル', 'カテゴリ', '種類', '場所', '告知済'],
+      ['b', '2026-12-29T20:00', '', '忘年会', '公式', '交流会', 'Discord', '✓'],
+      ['a', '2026-12-02', '', '営業日', '🏠｜営業日', '', '探究横丁', ''],
+      ['c', '2026-12-03T20:00', '', '配信', '配信', '', 'YouTubeLIVE', ''],
+      ['d', '2026-12-04', '', '内緒', '隠す', '', '', ''],
+      ['e', '2026-12-05T20:00', '', 'まだ', '公式', '', '', ''],
+      ['', '', '', '', '', '', '', '']];
+    const style = [['カテゴリ', '表示'], ['🏠｜営業日', '営業日'], ['配信', 'オンライン'], ['隠す', '表示しない'], ['公式', 'ふしぎ']];
+    const list = [['ID', '更新', '日時', 'タイトル', '種類', '場所', '説明', 'フライヤー', '画像の印'], ['b', '', '', '', '', '', '説明b', 'https://f/b', ''],
+      ['e', '', '', '', '', '', '告知前に読んだ説明', '', '']];
+    const out = g.buildCalendar(cal, style, list);
+    assert.deepStrictEqual(out.events.map(e => [e.title, e.style, e.text, e.flyer]),
+      [['営業日', '営業日', '', ''], ['配信', 'オンライン', '', ''], ['まだ', 'コミュニティ限定', '', ''], ['忘年会', 'コミュニティ限定', '説明b', 'https://f/b']]);
+    assert.deepStrictEqual(Object.keys(out.events[0]), ['when', 'end', 'title', 'category', 'kind', 'place', 'style', 'text', 'flyer']);   // Notion のIDは渡さない
+    assert.deepStrictEqual(g.buildCalendar(cal.slice(0, 2), [[]], [[]]).events[0].style, 'コミュニティ限定');   // 色分けのシートが無くても動く
   }
   // 運営ツールのファイル（town_tools.gs）が無いときは、group も何も返さない。news（タウンニュース生成）は廃止
   assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'group', pass: 'たんきゅうタウン2026' } }).text), { error: 'unknown_page' });

@@ -18,6 +18,7 @@
      ・合言葉を変えるときは、このプロパティを書き換えるだけ（再デプロイ不要）。
      ・ページからの問い合わせは、このファイルの doGet(e) が受け取る（このプロジェクトの doGet はここだけ）。
      ・page=events は、イベント一覧（シート「イベント一覧」「イベント種類」）を渡す。合言葉はメンバー一覧と同じ。
+     ・page=calendar は、カレンダー（シート「カレンダー」「カレンダーの色分け」。告知済の回は「イベント一覧」の説明とフライヤーも）を渡す。合言葉はメンバー一覧と同じ。
      ・page=group は、運営ツール（tankyutown/Tankyutown の gas/town_tools.gs の townToolPage）に回す。
        運営ツールは別の合言葉（TOWN_TOOLS_PASSPHRASE）で守られている。
      ・page=stats は、統計サイト（tankyutown/Tankyutown の gas/stats.gs の statsPage）に回す。別の合言葉（STATS_PASSPHRASE）で守られている。
@@ -52,6 +53,11 @@ const CACHE_TTL_SECONDS = 300; // キャッシュ保持時間（5分）
 const EVENT_LIST_SHEET = "イベント一覧";
 const EVENT_KIND_SHEET = "イベント種類";
 const EVENT_CACHE_KEY = "eventListData_v1";
+// カレンダーのシート（tankyutown/Tankyutown の events/event_calendar.py と同じ名前）
+const CALENDAR_SHEET = "カレンダー";
+const CALENDAR_STYLE_SHEET = "カレンダーの色分け";
+const CALENDAR_STYLES = ["コミュニティ限定", "オンライン", "リアル", "営業日", "休業日", "表示しない"];
+const CALENDAR_CACHE_KEY = "calendarData_v1";
 const MEMBER_CACHE_KEY = "memberDirectoryData_v10"; // 渡す中身を変えたら、名前を変える（古いキャッシュを使わないため）
 /* ============================================================ */
 
@@ -83,6 +89,7 @@ function doGet(e) {
   const page = e && e.parameter ? e.parameter.page : "";
   if (page === "members") return getMemberDirectoryJson(e);
   if (page === "events") return getEventListJson(e);
+  if (page === "calendar") return getCalendarJson(e);
   // 運営ツール（グループ分け）。合言葉の確認は townToolPage が行う
   if (page === "group" && typeof townToolPage === "function") return townToolPage(e);
   // 1on1のお誘いツール（メンバー用。合言葉は探究者DBと同じ。確認は oneOnOnePage が行う）
@@ -143,6 +150,55 @@ function getEventListJson(e) {
   const json = JSON.stringify(buildEventList(list.getDataRange().getValues(), kinds.getDataRange().getValues()));
   writeToCache(cache, EVENT_CACHE_KEY, json);
   return jsonOutput(json);
+}
+
+// カレンダーを返す（合言葉が合うときだけ）。シートは tankyutown/Tankyutown の events/event_calendar.py が書く
+function getCalendarJson(e) {
+  const rejected = rejectWithoutPassphrase(e);
+  if (rejected) return rejected;
+
+  const cache = CacheService.getScriptCache();
+  const cachedJson = readFromCache(cache, CALENDAR_CACHE_KEY);
+  if (cachedJson) return jsonOutput(cachedJson);
+
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  const cal = book.getSheetByName(CALENDAR_SHEET);
+  if (!cal) return jsonOutput({ error: "not_ready" }); // まだ一度も作られていない
+  const values = sheet => (sheet ? sheet.getDataRange().getValues() : [[]]);
+  const json = JSON.stringify(buildCalendar(
+    cal.getDataRange().getValues(), values(book.getSheetByName(CALENDAR_STYLE_SHEET)), values(book.getSheetByName(EVENT_LIST_SHEET))));
+  writeToCache(cache, CALENDAR_CACHE_KEY, json);
+  return jsonOutput(json);
+}
+
+// 3枚のシートの値 → { events: [{ when, end, title, category, kind, place, style, text, flyer }] }
+// style は「カレンダーの色分け」の表示（空欄・知らない言葉はコミュニティ限定）。「表示しない」のカテゴリは渡さない
+// 告知済の回は、「イベント一覧」の同じIDの行から説明とフライヤーを足す（説明はリンクを取り除いたもの）
+function buildCalendar(calValues, styleValues, listValues) {
+  const table = values => {
+    const head = (values[0] || []).map(h => String(h).trim());
+    return values.slice(1).map(row => name => {
+      const i = head.indexOf(name);
+      return i < 0 ? "" : String(row[i]).trim();
+    });
+  };
+  const styles = {};
+  table(styleValues).forEach(get => {
+    if (get("カテゴリ")) styles[get("カテゴリ")] = CALENDAR_STYLES.indexOf(get("表示")) >= 0 ? get("表示") : "コミュニティ限定";
+  });
+  const posted = {};
+  table(listValues).forEach(get => { if (get("ID")) posted[get("ID")] = { text: get("説明"), flyer: get("フライヤー") }; });
+  const events = [];
+  table(calValues).forEach(get => {
+    const style = styles[get("カテゴリ")] || "コミュニティ限定";
+    if (!get("ID") || !get("日時") || style === "表示しない") return;
+    const more = (get("告知済") && posted[get("ID")]) || { text: "", flyer: "" };
+    events.push({
+      when: get("日時"), end: get("終わり"), title: get("タイトル"), category: get("カテゴリ"), kind: get("種類"),
+      place: get("場所"), style: style, text: more.text, flyer: more.flyer,
+    });
+  });
+  return { events: events.sort((a, b) => (a.when < b.when ? -1 : a.when > b.when ? 1 : 0)) };
 }
 
 // 2枚のシートの値 → { kinds: [{ name, about, events: [{ when, title, place, text, flyer }] }] }
