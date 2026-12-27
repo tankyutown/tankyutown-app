@@ -85,9 +85,86 @@ function jsonOutput(value) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-// ページ（index.html）からの問い合わせの入り口。「?page=members&pass=合言葉」で呼ばれる
-// ※ この Apps Script のプロジェクトで doGet はここだけ。ほかのファイルに doGet を書かない（2つあると片方しか動かない）
-function doGet(e) {
+// 合言葉のまちがいの制限：PASS_GUARD_SECONDS のあいだに、ちがう言葉を PASS_GUARD_LIMIT 通り試されたら、
+// その時間が過ぎるまで、正しい合言葉でも受け付けない（受け付けると、総当たりで当てられてしまうため）
+// 回数ではなく「何通りか」を数える。合言葉を変えた直後に、大勢の端末が同じ古い合言葉を送ってきても、1通りにしかならない
+const PASS_GUARD_LIMIT = 30;
+const PASS_GUARD_SECONDS = 600;
+const PASS_GUARD_ALERT_SECONDS = 21600;   // 運営への知らせは、同じ合言葉につき6時間に1回まで
+// 合言葉は3つ（探究タウンアプリ・グループ分け・統計サイト）。別々に数え、1つが止まってもほかは止めない
+const PASS_GUARD_GROUPS = {
+  members: "探究タウンアプリ", events: "探究タウンアプリ", calendar: "探究タウンアプリ", oneonone: "探究タウンアプリ",
+  group: "グループ分け", stats: "統計サイト",
+};
+
+// ページからの問い合わせの入り口。「page=members」と「pass=合言葉」などを受け取る
+// ページは POST（本文）で送る。合言葉が URL に入ると、履歴や通信の記録に残りうるため。
+// GET（?page=…&pass=…）は、前の版のページを開いたままの端末のために残している
+// ※ この Apps Script のプロジェクトで doGet・doPost はここだけ。ほかのファイルに書かない（2つあると片方しか動かない）
+function doGet(e) { return answerWithGuard(e); }
+function doPost(e) { return answerWithGuard(e); }
+
+// 問い合わせに答える。合言葉のまちがいが続いているときは、確かめずに断る
+function answerWithGuard(e) {
+  const p = e && e.parameter ? e.parameter : {};
+  const group = Object.prototype.hasOwnProperty.call(PASS_GUARD_GROUPS, p.page) ? PASS_GUARD_GROUPS[p.page] : "";
+  if (group && readPassGuard(group).tried.length >= PASS_GUARD_LIMIT) return jsonOutput({ error: "too_many_attempts" });
+  const out = routePage(e);
+  if (group) {
+    const text = out.getContent();
+    if (text.length < 200 && JSON.parse(text).error === "wrong_passphrase") countWrongPassphrase(group, p.pass);
+  }
+  return out;
+}
+
+// { until: 数え終わる時刻（ミリ秒）, tried: [試された言葉の印] }
+function readPassGuard(group) {
+  try {
+    const kept = JSON.parse(CacheService.getScriptCache().get("passGuard_" + group) || "null");
+    if (kept && kept.until > Date.now()) return kept;
+  } catch (err) { /* 読めなければ、数え直す */ }
+  return { until: Date.now() + PASS_GUARD_SECONDS * 1000, tried: [] };
+}
+
+// まちがえた言葉を数える。言葉そのものは残さず、元に戻せない印（ハッシュ）にする。数えるのに失敗しても、返事は止めない
+function countWrongPassphrase(group, given) {
+  let reached = false;
+  try {
+    const mark = Utilities.base64Encode(Utilities.computeDigest(
+      Utilities.DigestAlgorithm.SHA_256, normalizePassphrase(given), Utilities.Charset.UTF_8)).slice(0, 12);
+    const lock = LockService.getUserLock();   // 定期実行が使う getScriptLock とは別のもの（待たせ合わないように）
+    if (!lock.tryLock(5000)) return;
+    try {
+      const guard = readPassGuard(group);
+      if (guard.tried.length >= PASS_GUARD_LIMIT || guard.tried.indexOf(mark) >= 0) return;
+      guard.tried.push(mark);
+      CacheService.getScriptCache().put("passGuard_" + group, JSON.stringify(guard),
+        Math.max(1, Math.ceil((guard.until - Date.now()) / 1000)));
+      reached = guard.tried.length === PASS_GUARD_LIMIT;
+    } finally {
+      lock.releaseLock();
+    }
+  } catch (err) {
+    Logger.log("合言葉のまちがいを数えられませんでした: " + String(err && err.message || err).slice(0, 200));
+  }
+  if (reached) alertPassGuard(group);
+}
+
+// 運営アラートチャンネルに知らせる（tankyutown/Tankyutown の gas/gas_scheduler.gs の schedAlert_）
+function alertPassGuard(group) {
+  try {
+    const cache = CacheService.getScriptCache(), key = "passGuardAlert_" + group;
+    if (cache.get(key) || typeof schedAlert_ !== "function" || typeof schedConfig_ !== "function") return;
+    cache.put(key, "1", PASS_GUARD_ALERT_SECONDS);
+    schedAlert_(schedConfig_(), "🔐「" + group + "」の合言葉に、短い時間に" + PASS_GUARD_LIMIT + "通りのまちがった言葉が試されました。"
+      + "最大" + PASS_GUARD_SECONDS / 60 + "分のあいだ、合言葉の受け付けを止めています（自動で戻ります）。"
+      + "何度も届くときは、合言葉を変えてください（手順は docs/runbook.md の T）");
+  } catch (err) {
+    Logger.log("合言葉のまちがいを知らせられませんでした: " + String(err && err.message || err).slice(0, 200));
+  }
+}
+
+function routePage(e) {
   const page = e && e.parameter ? e.parameter.page : "";
   if (page === "members") return getMemberDirectoryJson(e);
   if (page === "events") return getEventListJson(e);

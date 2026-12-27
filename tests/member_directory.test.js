@@ -55,11 +55,12 @@ console.log('gas member_directory: OK', keys.length, 'columns');
   const stubs = {
     Utilities: { formatDate: (d) => d.toISOString().slice(0, 10), sleep: () => { slept++; } },
     PropertiesService: { getScriptProperties: () => ({ getProperty: () => prop }) },
-    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ text: t, setMimeType() { return this; } }) },
+    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ text: t, getContent() { return t; }, setMimeType() { return this; } }) },
     CacheService: { getScriptCache: () => ({ get: () => null, getAll: () => ({}), put() {}, putAll() {} }) },
     SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: () => ({ getDataRange: () => ({ getValues: () => {
       sheetReads++; return [['休会・退会', '名前', 'Discord ID'], ['', 'ざいせき', '111']]; } }) }) }) },
     Session: { getScriptTimeZone: () => 'Asia/Tokyo' },
+    Logger: { log() {} },
   };
   const names = Object.keys(stubs);
   const g = new Function(...names, src + '; return {getMemberDirectoryJson, checkPassphrase, doGet, buildEventList, buildCalendar};')(...names.map(n => stubs[n]));
@@ -127,10 +128,50 @@ console.log('gas member_directory: OK', keys.length, 'columns');
   // 統計サイト（stats.gs）が無いときも、何も返さない。あるときは statsPage に回す
   assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'stats', pass: 'たんきゅうタウン2026' } }).text), { error: 'unknown_page' });
   {
-    const h = new Function(...names, src + '; function statsPage() { return "stats"; } return doGet;')(...names.map(n => stubs[n]));
-    assert.strictEqual(h({ parameter: { page: 'stats' } }), 'stats');
+    const h = new Function(...names, src + '; function statsPage() { return jsonOutput({ ok: "stats" }); } return doGet;')(...names.map(n => stubs[n]));
+    assert.strictEqual(h({ parameter: { page: 'stats' } }).text, '{"ok":"stats"}');
   }
   assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'members', pass: 'ちがう合言葉です' } }).text), { error: 'wrong_passphrase' });
+  // 合言葉のまちがいの制限
+  {
+    const PASS = 'たんきゅうタウン2026';
+    let now = 1e12;
+    const store = {}, alerts = [], logs = [];
+    const cache = { get: (k) => (store[k] && store[k].until > now ? store[k].v : null), put: (k, v, s) => { store[k] = { v, until: now + s * 1000 }; } };
+    const guardStubs = Object.assign({}, stubs, {
+      CacheService: { getScriptCache: () => cache },
+      LockService: { getUserLock: () => ({ tryLock: () => true, releaseLock() {} }) },
+      Utilities: Object.assign({}, stubs.Utilities, { DigestAlgorithm: { SHA_256: 1 }, Charset: { UTF_8: 1 },
+        computeDigest: (a, t) => require('crypto').createHash('sha256').update(t).digest(), base64Encode: (b) => b.toString('base64') }),
+      Logger: { log: (s) => logs.push(s) },
+      Date: Object.assign(function (...a) { return new Date(...a); }, { now: () => now }),
+      schedConfig_: () => ({}), schedAlert_: (cfg, t) => { alerts.push(t); },
+    });
+    const gn = Object.keys(guardStubs);
+    const build = (s) => new Function(...gn, src + '; function statsPage(e) { return jsonOutput(e.parameter.pass === "s" ? { ok: 1 } : { error: "wrong_passphrase" }); } return { doGet, doPost };')(...gn.map(n => s[n]));
+    const h = build(guardStubs);
+    const ask = (pass, page = 'members', how = 'doPost') => JSON.parse(h[how]({ parameter: { page, pass } }).text);
+    assert.deepStrictEqual(ask(PASS), [{ '名前': 'ざいせき' }]);   // POST でも受け取れる
+    for (let i = 0; i < 300; i++) assert.deepStrictEqual(ask('まえの合言葉です'), { error: 'wrong_passphrase' });   // 同じ古い合言葉は1通り
+    assert.ok(Array.isArray(ask(PASS)));
+    for (let i = 0; i < 28; i++) ask('ためし' + i, ['members', 'events', 'calendar'][i % 3], i % 2 ? 'doGet' : 'doPost');   // 入り口がちがっても合わせて数える
+    assert.ok(Array.isArray(ask(PASS)));
+    assert.strictEqual(alerts.length, 0);
+    assert.deepStrictEqual(ask('さいごの1つ'), { error: 'wrong_passphrase' });
+    for (const how of ['doPost', 'doGet']) assert.deepStrictEqual(ask(PASS, 'members', how), { error: 'too_many_attempts' });   // 正しくても断る
+    assert.deepStrictEqual(ask('s', 'stats'), { ok: 1 });   // ほかの合言葉は止めない
+    assert.ok(alerts.length === 1 && alerts[0].includes('探究タウンアプリ'));
+    const kept = JSON.stringify(store) + alerts.join() + logs.join();
+    for (const w of ['ためし', 'さいご', PASS]) assert.ok(!kept.includes(w));   // 試された言葉を残さない
+    now += 601 * 1000;   // 時間がたてば自動で戻る。続けて試されても、知らせは6時間に1回
+    assert.ok(Array.isArray(ask(PASS)));
+    for (let i = 0; i < 30; i++) ask('また' + i);
+    assert.deepStrictEqual(ask(PASS), { error: 'too_many_attempts' });
+    assert.strictEqual(alerts.length, 1);
+    now += 601 * 1000;
+    const broken = build(Object.assign({}, guardStubs, { LockService: { getUserLock: () => { throw new Error('x'); } } }));   // 数えられなくても返事はする
+    assert.deepStrictEqual(JSON.parse(broken.doPost({ parameter: { page: 'members', pass: 'x' } }).text), { error: 'wrong_passphrase' });
+  }
   console.log('gas member_directory: passphrase OK');
 }
 

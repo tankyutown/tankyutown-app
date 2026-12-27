@@ -37,7 +37,10 @@
 - 合言葉が合うまでは、一覧の画面を出さずに合言葉の画面だけを出す（`<html>` に `locked` が付いているあいだ）。合言葉を端末に覚えるのは、GASが「合っている」と返したあとだけ。
 - **合言葉を変える** … スクリプト プロパティを書き換えるだけ（再デプロイ不要。GASのキャッシュは合言葉の確認のあとなので、すぐ効く）。
   メンバーには Discord のメンバー限定のチャンネルで知らせる。外に漏れたと思ったら、すぐ変える。
-- ページからの問い合わせは `gas/member_directory.gs` の `doGet(e)` が受け取る。この Apps Script のプロジェクトの `doGet` はここだけ（ほかのファイルに書かない）。`page=group` は運営ツール（tankyutown/Tankyutown の `gas/town_tools.gs`）に、`page=oneonone` は1on1のお誘いツール（同じく `gas/one_on_one.gs`）に、`page=stats` は統計サイト（同じく `gas/stats.gs`）に回す。
+- **まちがいの制限** … 10分のあいだに、ちがう言葉を30通り試されたら、その10分が終わるまで正しい合言葉でも受け付けない（`PASS_GUARD_LIMIT`。運営アラートに知らせる）。
+  だれが試したかは GAS から分からないので、全員に効く。合言葉は3つ（このアプリ・グループ分け・統計サイト）を別々に数える。前に開いた端末では、覚えているメンバー一覧はそのまま見られる。
+- 合言葉は URL に付けず、POST（本文）で送る。GAS は前の版のページのために、GET も受け取る。
+- ページからの問い合わせは `gas/member_directory.gs` の `doGet(e)`・`doPost(e)` が受け取る。この Apps Script のプロジェクトの `doGet`・`doPost` はここだけ（ほかのファイルに書かない）。`page=group` は運営ツール（tankyutown/Tankyutown の `gas/town_tools.gs`）に、`page=oneonone` は1on1のお誘いツール（同じく `gas/one_on_one.gs`）に、`page=stats` は統計サイト（同じく `gas/stats.gs`）に回す。
 - 合言葉は全角・半角、前後の空白の違いを区別しない。違うときは、総当たりを遅らせるため1.5秒待ってから返す。
 
 ## 直すとき
