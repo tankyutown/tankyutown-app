@@ -221,6 +221,11 @@ console.log('gas member_directory: OK', keys.length, 'columns');
     const head = (GEN) => new Function('GEN', "const ABROAD='海外・その他',MAX=5,L={y:2026,m:12},CH={gen:{s:'世代の構成',pie:GEN}},data=()=>[];" + code + "return posterText('gen')")(GEN);
     const t = head([{ n: '小学生', v: 3 }, { n: '中学生', v: 47 }, { n: '高校生', v: 30 }, { n: '大学生・学生', v: 20 }]);
     assert.deepStrictEqual([t.big, t.when, t.a.map(x => x.n)], [[50, '%が小・中学生'], '2026年12月時点', ['小・中学生', '高校生', '大学生・学生']]);
+    // 発信用と運営用に、同じ統計を出さない。発信用に出すのは、運営が決めた6つだけ
+    const groups = new Function(part('const GROUPS=', 'const shown=') + 'return GROUPS')();
+    const ids = (tab) => groups[tab].flatMap(g => g[1]);
+    assert.deepStrictEqual(ids('pub').sort(), ['event', 'flow', 'gen', 'keep', 'member', 'reg']);
+    assert.deepStrictEqual(ids('ops').filter(id => ids('pub').includes(id)), []);
     console.log('staff.html: posters OK');
   }
 
