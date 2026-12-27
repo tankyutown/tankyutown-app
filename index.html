@@ -829,6 +829,28 @@ body { background: linear-gradient(var(--accent-light), var(--bg) 340px) no-repe
   .popup { padding-top: calc(1.25rem + 6px); border-radius: 30px 30px 0 0; }
 }
 @media (max-width: 385px) { .member-card { padding-top: 13px; } }
+
+/* ============================================================
+   スマホでの使いやすさ
+   ============================================================ */
+@media (max-width: 600px) {
+  /* 検索・並び順・カード／マップの位置を固定する：1段目は検索、2段目は並び順と切り替え（並び順の名前の長さで動かないように） */
+  .controls-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .search-wrap { grid-column: 1 / -1; }
+  .sort-wrap { min-width: 0; }
+  .sort-btn { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+  .sort-dropdown { left: 0; right: auto; }
+  .popup { overscroll-behavior: contain; }
+}
+@media (max-width: 385px) { .sort-btn { padding: 0 6px; font-size: 11px; letter-spacing: 0; } }
+@media (max-width: 350px) { .tab-btn { padding: 0 7px; } }
+/* マップは、上下にスクロールしなくても全部見えるよう、画面の残りの高さに合わせる（タグの絞り込みを開いて狭くなったときだけスクロールする） */
+@media (max-width: 600px), (pointer: coarse) {
+  body.map-mode { display: flex; flex-direction: column; min-height: 0; height: 100vh; height: 100dvh; }
+  body.map-mode > .header, body.map-mode > .controls { flex-shrink: 0; }
+  body.map-mode #viewMap { flex: 1 0 auto; display: flex; padding-bottom: 28px; }
+  body.map-mode .map-wrap { height: auto; min-height: 280px; }
+}
 </style>
 </head>
 <body>
@@ -901,7 +923,7 @@ body { background: linear-gradient(var(--accent-light), var(--bg) 340px) no-repe
   <details class="tag-filter" id="tagFilter">
     <summary><span>タグで絞り込む</span><span class="tag-filter-now" id="tagFilterNow"></span></summary>
     <div class="tag-filter-body">
-      <p class="tag-filter-hint">もう一度押すと、選択を外せます</p>
+      <p class="tag-filter-hint">いくつでも選べます。もう一度押すと外せます</p>
       <div id="locFilter">
         <div class="filter-label">活動地域タグ</div>
         <div class="tag-row" id="locRow"></div>
@@ -1007,10 +1029,10 @@ const FIELD_MAP = {
 };
 
 let allMembers = [];
-// 選んでいるタグ（1種類につき1つ）。空なら、何も選んでいない＝全員を表示
-let activeTag = "";    // 探究タグ
-let activeRegion = ""; // 活動地域タグ
-let activeGen = "";    // 世代タグ
+// 選んでいるタグ（いくつでも選べる）。空なら、何も選んでいない＝全員を表示
+const activeTags = new Set();    // 探究タグ
+const activeRegions = new Set(); // 活動地域タグ
+const activeGens = new Set();    // 世代タグ
 let filteredMembers = [];
 let sortKey = "joined";
 let sortDir = "desc";
@@ -1339,17 +1361,16 @@ function buildTagFilters() {
   const gens = inOrder(allMembers.flatMap(m => m.genTags), GEN_TAGS);
   const tags = [...new Set(allMembers.flatMap(m => m.tags))].sort();
   // 読み込み直して無くなったタグを選んだままにしない
-  if (!regions.includes(activeRegion)) activeRegion = "";
-  if (!gens.includes(activeGen)) activeGen = "";
-  if (!tags.includes(activeTag)) activeTag = "";
+  [[activeRegions, regions], [activeGens, gens], [activeTags, tags]].forEach(([active, used]) =>
+    [...active].forEach(t => { if (!used.includes(t)) active.delete(t); }));
   document.getElementById("locFilter").style.display = regions.length ? "" : "none";
   document.getElementById("genFilter").style.display = gens.length ? "" : "none";
-  fillTagRow("locRow", regions, selectRegion);
-  fillTagRow("genRow", gens, selectGen);
-  fillTagRow("tagRow", tags, selectTag);
+  fillTagRow("locRow", regions, activeRegions);
+  fillTagRow("genRow", gens, activeGens);
+  fillTagRow("tagRow", tags, activeTags);
   updateTagButtons();
 }
-function fillTagRow(id, tags, onSelect) {
+function fillTagRow(id, tags, active) {
   const row = document.getElementById(id);
   row.innerHTML = "";
   tags.forEach(tag => {
@@ -1357,38 +1378,36 @@ function fillTagRow(id, tags, onSelect) {
     btn.type = "button";
     btn.className = "filter-tag";
     btn.textContent = tag;
-    // 選んでいるタグをもう一度押すと、選択を外す
-    btn.onclick = () => onSelect(btn.classList.contains("active") ? "" : tag);
+    btn.onclick = () => toggleTag(active, tag);
     row.appendChild(btn);
   });
 }
 // 選んでいるタグに色を付け、閉じていても分かるよう見出しにも出す
 function updateTagButtons() {
-  [["locRow", activeRegion], ["genRow", activeGen], ["tagRow", activeTag]].forEach(([id, active]) => {
+  const kinds = [["locRow", activeRegions], ["genRow", activeGens], ["tagRow", activeTags]];
+  const picked = kinds.map(([id, active]) => {
+    const on = [];
     document.querySelectorAll(`#${id} .filter-tag`).forEach(b => {
-      b.classList.toggle("active", b.textContent === active);
-      b.setAttribute("aria-pressed", String(b.textContent === active));
+      const isOn = active.has(b.textContent);
+      b.classList.toggle("active", isOn);
+      b.setAttribute("aria-pressed", String(isOn));
+      if (isOn) on.push(b.textContent);
     });
+    return on.join("、");
   });
-  document.getElementById("tagFilterNow").textContent = [activeRegion, activeGen, activeTag].filter(Boolean).join(" ＋ ");
+  document.getElementById("tagFilterNow").textContent = picked.filter(Boolean).join(" ＋ ");
 }
-function selectRegion(tag) {
-  activeRegion = tag;
+// 押すと選び、もう一度押すと外す
+function toggleTag(active, tag) {
+  if (!active.delete(tag)) active.add(tag);
   updateTagButtons();
   currentPositions = {}; // タグ変更時は再形成結果をリセットし、基本配置に戻す
   applyFilters();
 }
-function selectGen(tag) {
-  activeGen = tag;
-  updateTagButtons();
-  currentPositions = {};
-  applyFilters();
-}
-function selectTag(tag) {
-  activeTag = tag;
-  updateTagButtons();
-  currentPositions = {};
-  applyFilters();
+// 同じ種類の中は「どれか1つでも付いている人」、種類が違うものは「両方にあてはまる人」
+function matchTagFilters(m) {
+  const any = (active, tags) => !active.size || tags.some(t => active.has(t));
+  return any(activeRegions, m.regionTags) && any(activeGens, m.genTags) && any(activeTags, m.tags);
 }
 
 // ヘッダーのロゴ/タイトルをクリックした際に、初期表示状態に戻す
@@ -1397,9 +1416,7 @@ function resetToDefaultView() {
   document.getElementById("searchInput").value = "";
 
   // 探究タグ・活動地域タグの選択を外す
-  activeTag = "";
-  activeRegion = "";
-  activeGen = "";
+  [activeTags, activeRegions, activeGens].forEach(a => a.clear());
   updateTagButtons();
   document.getElementById("tagFilter").open = false;
 
@@ -1485,11 +1502,8 @@ function clearSearch() {
 function applyFilters() {
   const q = document.getElementById("searchInput").value.toLowerCase();
   filteredMembers = allMembers.filter(m => {
-    const matchTag = !activeTag || m.tags.includes(activeTag);
-    const matchLoc = !activeRegion || m.regionTags.includes(activeRegion);
-    const matchGen = !activeGen || m.genTags.includes(activeGen);
     const matchSearch = !q || m.name.toLowerCase().includes(q) || m.tanq.toLowerCase().includes(q) || m.tags.some(t=>t.toLowerCase().includes(q)) || m.locTags.some(t=>t.toLowerCase().includes(q)) || m.loc.toLowerCase().includes(q) || m.work.toLowerCase().includes(q) || m.hobby.toLowerCase().includes(q) || m.tankyuu.toLowerCase().includes(q) || m.msg.toLowerCase().includes(q) || (m.interviewSummary||"").toLowerCase().includes(q) || (m.interviewFull||"").toLowerCase().includes(q);
-    return matchTag && matchLoc && matchGen && matchSearch;
+    return matchTagFilters(m) && matchSearch;
   });
   filteredMembers = sortMembers(filteredMembers);
   renderCards();
@@ -1864,6 +1878,7 @@ function switchTab(tab) {
   document.getElementById("tab" + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.add("active");
   document.getElementById("view" + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.add("active");
   localStorage.setItem("activeTab", tab);
+  document.body.classList.toggle("map-mode", tab === "map"); // スマホでは、マップを画面の高さに収める（CSS）
 
   // マップタブが表示された時点で、まだ中心合わせができていなければ実施する
   // （合言葉の画面の裏に隠れているあいだは大きさが0なので、しない。一覧を出したときに合わせる）
@@ -2312,6 +2327,49 @@ window.addEventListener("popstate", () => {
   if (!st.qr) document.getElementById("showView").classList.remove("show");
   if (!st.popup) document.getElementById("overlay").classList.remove("show");
 });
+// ---- スマホ：詳細を下にフリックして閉じる ----
+// 詳細がいちばん上まで戻っているときに下へ引くと、指に付いて下がる。十分に引くか、すばやくはじくと閉じる
+// （途中まで読み進めているときは、ふつうのスクロールのまま）
+function isCloseSwipe(distance, ms) {
+  return distance > 110 || (distance > 40 && distance / Math.max(ms, 1) > 0.5);
+}
+(function setUpPopupSwipe() {
+  const popup = document.getElementById("popup");
+  let start = null; // { x, y, time, dragging }
+  const isSheet = () => window.matchMedia("(max-width: 600px)").matches; // 下から出る形のときだけ
+  const release = () => { popup.style.transition = ""; popup.style.transform = ""; };
+  popup.addEventListener("touchstart", e => {
+    if (start && start.dragging) release(); // 引いている途中で2本目の指が付いたら、やめて元に戻す
+    start = null;
+    if (!isSheet() || e.touches.length !== 1 || popup.scrollTop > 0) return;
+    if (e.target.closest("textarea, select, input")) return; // 文字の入力のじゃまをしない
+    start = { x: e.touches[0].clientX, y: e.touches[0].clientY, time: Date.now(), dragging: false };
+  }, { passive: true });
+  popup.addEventListener("touchmove", e => {
+    if (!start) return;
+    const dx = e.touches[0].clientX - start.x, dy = e.touches[0].clientY - start.y;
+    if (!start.dragging) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) { if (dy > 0 && e.cancelable) e.preventDefault(); return; }
+      if (dy <= 0 || Math.abs(dx) > dy || !e.cancelable) { start = null; return; } // 上や横への動きは、ふつうのスクロールに任せる
+      start.dragging = true;
+      popup.style.transition = "none";
+    }
+    if (e.cancelable) e.preventDefault(); // 画面の引っぱり更新などを止める
+    popup.style.transform = `translateY(${Math.max(0, dy)}px)`;
+  }, { passive: false });
+  popup.addEventListener("touchend", e => {
+    const s = start;
+    start = null;
+    if (!s || !s.dragging) return;
+    if (!isCloseSwipe(e.changedTouches[0].clientY - s.y, Date.now() - s.time)) { release(); return; }
+    popup.style.transition = "";
+    popup.style.transform = "translateY(100%)"; // そのまま下へ引っこめてから閉じる
+    closePopup();
+    setTimeout(release, 250);
+  });
+  popup.addEventListener("touchcancel", () => { if (start && start.dragging) release(); start = null; });
+})();
+
 // ---- 右上のメニュー（三本線） ----
 function toggleMenu(open = document.getElementById("menuList").hidden) {
   document.getElementById("menuList").hidden = !open;

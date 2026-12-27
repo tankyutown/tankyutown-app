@@ -179,6 +179,27 @@ console.log('gas member_directory: OK', keys.length, 'columns');
     console.log('index.html: popup tags OK');
   }
 
+  // タグの絞り込み：いくつでも選べる。同じ種類の中は「どれか」、種類が違うものは「両方」
+  {
+    const code = html.slice(html.indexOf('function matchTagFilters(m) {'), html.indexOf('// ヘッダーのロゴ/タイトルをクリックした際に'));
+    const people = [['A', '🗼東京', '🏫高校生', ['宇宙']], ['B', '🌆関東', '🏫高校生', ['音楽']], ['C', '🌺九州・沖縄', '🎒小学生', ['宇宙', '音楽']]]
+      .map(([id, r, g, tags]) => ({ id, regionTags: [r], genTags: [g], tags }));
+    const pick = (regions, gens, tags) => people.filter(new Function('activeRegions', 'activeGens', 'activeTags', code + '; return matchTagFilters;')(new Set(regions), new Set(gens), new Set(tags))).map(m => m.id).join('');
+    assert.strictEqual(pick([], [], []), 'ABC');
+    assert.strictEqual(pick(['🗼東京', '🌆関東'], [], []), 'AB');
+    assert.strictEqual(pick(['🗼東京', '🌆関東'], ['🏫高校生', '🎒小学生'], ['音楽']), 'B');
+    assert.strictEqual(pick([], ['🎒小学生'], ['宇宙', '音楽']), 'C');
+    console.log('index.html: tag filters OK');
+  }
+
+  // 詳細を下にフリックして閉じる：大きく引くか、すばやくはじいたときだけ閉じる
+  {
+    const code = html.slice(html.indexOf('function isCloseSwipe('), html.indexOf('(function setUpPopupSwipe'));
+    const close = new Function(code + '; return isCloseSwipe;')();
+    assert.deepStrictEqual([close(150, 900), close(60, 80), close(60, 900), close(20, 10), close(-200, 100)], [true, true, false, false, false]);
+    console.log('index.html: swipe to close OK');
+  }
+
   // 運営用の合言葉の画面には、何のページか書かない（統計の見出しは、合言葉が合うまで隠しておく）
   const stats = fs.readFileSync(__dirname + '/../staff.html', 'utf8');
   assert.ok(stats.includes('<title>運営用</title>'));
