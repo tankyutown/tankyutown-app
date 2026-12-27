@@ -45,6 +45,8 @@ const PUBLIC_COLUMNS = [
   "インタビュー本文", "インタビュー画像URL", "インタビュー概要", "インタビュー担当者",
 ];
 
+const BIRTHDAY_COLUMN = "誕生日";   // 月日だけにして渡す（birthdayMonthDay）
+
 // キャッシュの1チャンクあたりの最大文字数
 // （CacheServiceは1件あたり100KBまでのため、余裕を持って90,000文字に分割）
 const CACHE_CHUNK_SIZE = 90000;
@@ -58,7 +60,7 @@ const CALENDAR_SHEET = "カレンダー";
 const CALENDAR_STYLE_SHEET = "カレンダーの色分け";
 const CALENDAR_STYLES = ["コミュニティ限定", "オンライン", "リアル", "営業日", "休業日", "表示しない"];
 const CALENDAR_CACHE_KEY = "calendarData_v1";
-const MEMBER_CACHE_KEY = "memberDirectoryData_v10"; // 渡す中身を変えたら、名前を変える（古いキャッシュを使わないため）
+const MEMBER_CACHE_KEY = "memberDirectoryData_v11"; // 渡す中身を変えたら、名前を変える（古いキャッシュを使わないため）
 /* ============================================================ */
 
 // 合言葉を入れておくスクリプト プロパティの名前と、合言葉の最低の長さ
@@ -266,11 +268,28 @@ function buildMemberList(data, timeZone) {
         if (val instanceof Date) {
           val = Utilities.formatDate(val, timeZone, "yyyy-MM-dd");
         }
-        obj[c.name] = val;
+        // 誕生日は月日だけを渡す（生まれた年・年齢が分からないように。decisions #54）
+        obj[c.name] = c.name === BIRTHDAY_COLUMN ? birthdayMonthDay(val) : val;
       });
       return obj;
     })
     .filter(m => m["名前"]); // 名前が空の行は除外
+}
+
+// 誕生日 → 「M月D日」。年は落とす。空欄・非公開・読めない書き方は ""（ページには「非公開」と出る）
+// 読めないものをそのまま渡さないのは、中に年が入っているかもしれないため。
+// 読める書き方は index.html の parseBirthdayMD と同じ（そろっているかはテストで確かめる）
+function birthdayMonthDay(value) {
+  let text = String(value == null ? "" : value);
+  if (text.indexOf("非公開") >= 0) return "";
+  text = text.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/[／.．]/g, "/").replace(/[－ー−]/g, "-").replace(/\s+/g, "");
+  const md = text.match(/^\d{4}[\/\-年](\d{1,2})[\/\-月](\d{1,2})/)   // 2010/1/2・2010-01-02・2010年1月2日
+    || text.match(/^(\d{1,2})[\/\-](\d{1,2})$/)                       // 1/2・01-02
+    || text.match(/(\d{1,2})月(\d{1,2})(?:日|$)/);                     // 1月2日
+  if (!md) return "";
+  const m = Number(md[1]), d = Number(md[2]);
+  return m >= 1 && m <= 12 && d >= 1 && d <= 31 ? m + "月" + d + "日" : "";
 }
 
 function isInactive(value) {

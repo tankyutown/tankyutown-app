@@ -30,6 +30,25 @@ const keys = Object.keys(eval('(' + html.match(/const FIELD_MAP = (\{[\s\S]*?\})
 assert.deepStrictEqual(keys.filter(k => !PUBLIC_COLUMNS.includes(k)), []);
 console.log('gas member_directory: OK', keys.length, 'columns');
 
+// 誕生日：年は渡さない。ページの表示（月日・非公開）と並び順は、元の値を読んだときと変わらない
+{
+  const pageFn = (name) => html.match(new RegExp('function ' + name + '\\([\\s\\S]*?\\n\\}\\n'))[0];
+  const page = new Function(['parseBirthdayMD', 'formatBirthday', 'birthdayToNum'].map(pageFn).join('') + '; return { formatBirthday, birthdayToNum };')();
+  const send = (v) => buildMemberList([['休会・退会', '名前', '誕生日'], ['', 'だれか', v]], 'Asia/Tokyo')[0]['誕生日'];
+  assert.strictEqual(send(new Date(Date.UTC(2010, 0, 2))), '1月2日');
+  assert.strictEqual(send('2010年12月3日'), '12月3日');
+  for (const v of ['2010/1/2', '2010-01-02', '２０１０／１２／３', '2010.1.2', '2010年1月2日生まれ', 'うまれは2010年1月2日', '1/2', '01-02', '１２ 月 ３ 日',
+    '12月3', '', '非公開', '非公開（2010/1/2）', '2010年', '2010年1月', '20100102', 'H22.1.2', '1/2/2010', '2010/13/40', 'ひみつ']) {
+    const out = send(v);
+    assert.ok(out === '' || /^\d{1,2}月\d{1,2}日$/.test(out), v + ' → ' + out);   // 年が残らない
+    assert.strictEqual(page.formatBirthday(out), page.formatBirthday(v), v);
+    assert.strictEqual(page.birthdayToNum(out), page.birthdayToNum(v), v);
+  }
+  assert.strictEqual(send(undefined), '');
+  assert.strictEqual(send(20100102), '');   // 数字だけのセル
+  console.log('gas member_directory: birthday OK');
+}
+
 // 合言葉：合うときだけデータを返し、違う・未設定・e なしのときはシートを読まない
 {
   let sheetReads = 0, slept = 0, prop = null;
