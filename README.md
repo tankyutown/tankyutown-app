@@ -1,13 +1,13 @@
 # 探究タウンアプリ（メンバー向けWebページ）
 
 スプレッドシート「探究者DB」から、メンバーに見せてよい情報だけを取り出して表示するWebページです（GitHub Pages で公開）。
-2026-12 に、ページの名前を「探究者DB」から「探究タウンアプリ」に変えました。この資料の「探究者DB」は、スプレッドシート（シートの名前）のことです。リポジトリの名前とURLは変えていません。
+2026-12 に、ページの名前を「探究者DB」から「探究タウンアプリ」に変えました。この資料の「探究者DB」は、スプレッドシート（シートの名前）のことです。リポジトリの名前も `Tankyutown-database` から `tankyutown-app` に変えました（URLは https://tankyutown.github.io/tankyutown-app/ 。古いURLは開けません）。
 
 | ファイル | 中身 |
 |---|---|
 | `index.html` | Webページ本体。冒頭の `APPS_SCRIPT_URL` の GAS からデータを読み込んで表示する |
-| `group.html` | 運営用の「グループ分け／ランダム1on1」ツール（https://tankyutown.github.io/Tankyutown-database/group.html ）。メンバー向けのページからはリンクしない |
-| `staff.html` | 運営用の統計サイト（https://tankyutown.github.io/Tankyutown-database/staff.html ）。`index.html` の右上のメニュー（三本線）の「運営用」から開ける |
+| `group.html` | 運営用の「グループ分け／ランダム1on1」ツール（https://tankyutown.github.io/tankyutown-app/group.html ）。メンバー向けのページからはリンクしない |
+| `staff.html` | 運営用の統計サイト（https://tankyutown.github.io/tankyutown-app/staff.html ）。`index.html` の右上のメニュー（三本線）の「運営用」から開ける |
 | `stats.html` | `staff.html` の前の住所。開くと `staff.html` に移るだけ（前のブックマーク用） |
 | `gas/member_directory.gs` | データを渡す GAS（Apps Script のファイル `member_directory`）の**控え**。変えたら Apps Script に貼り替える |
 | `tests/member_directory.test.js` | GAS の処理の確認（`node tests/member_directory.test.js`） |
