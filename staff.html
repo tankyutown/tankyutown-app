@@ -6,18 +6,18 @@
 <title>運営用</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="images/favicon.png">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#FFFDF8,#1E1800);--card:light-dark(#fff,#2A2200);--line:light-dark(#EEE6D5,#4a3e10);
---ink:light-dark(#3D3420,#F5E8C0);--sub:light-dark(#756b5a,#c9ad63);--band:light-dark(#F8CA3F,#3b2f00);--onband:light-dark(#3D3420,#F5E8C0);
+--ink:light-dark(#505050,#F5E8C0);--sub:light-dark(#756b5a,#c9ad63);--glow:light-dark(#FFF6CC,#2E2600);--head:light-dark(#A95D17,#F5C518);--shadow:light-dark(rgb(119 91 38/.10),transparent);
 --stroke:light-dark(#A95D17,#F5C518);--area:light-dark(#F8CA3F,#8a6d0c);--axis:light-dark(#cfc4ac,#6B5500);
 --c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);--c4:light-dark(#f2a600,#d28e05);--c5:light-dark(#ee7fac,#e24d8b);--c0:light-dark(#b3ab9b,#8b8064)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Noto Sans JP','Hiragino Sans',sans-serif;overflow-x:clip}
-h1,h2,.num,button{font-family:'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif}
-header{background:var(--band);color:var(--onband);padding:18px 16px 26px}
+body{margin:0;background:linear-gradient(var(--glow),var(--bg) 340px) no-repeat var(--bg);color:var(--ink);font:500 16px/1.6 'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif;overflow-x:clip}
+button{font-family:inherit}
+header{padding:18px 16px 26px}h1,.num{color:var(--head)}
 .in{max-width:1040px;margin:auto}
 .top{display:flex;align-items:center;gap:12px}.top img{width:52px;height:52px;border-radius:50%;background:#fff}
 h1{font-size:26px;line-height:1.2;margin:0;font-weight:900}.top p{margin:2px 0 0;font-size:13px}
@@ -25,13 +25,13 @@ h1{font-size:26px;line-height:1.2;margin:0;font-weight:900}.top p{margin:2px 0 0
 .kpis span{display:block;font-size:13px}.num{font-weight:900;font-size:30px;line-height:1.1}.num small{font-size:.5em;margin-left:2px}
 .kpis div:first-child .num{font-size:64px}
 .bar{max-width:1072px;margin:0 auto;padding:16px 16px 0;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
-.seg{display:flex;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px}
+.seg{display:flex;box-shadow:0 4px 14px var(--shadow);border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px}
 .seg button{border:0;background:none;color:var(--ink);font-size:15px;font-weight:700;padding:0 18px;min-height:44px;border-radius:999px;cursor:pointer}
 .seg button[aria-pressed=true]{background:#F8CA3F;color:#3D3420}
 button:focus-visible,canvas:focus-visible,summary:focus-visible{outline:3px solid var(--c1);outline-offset:2px}
 main{max-width:1072px;margin:auto;padding:16px}
 section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}section[hidden]{display:none}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 16px}.wide{grid-column:1/-1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:26px;box-shadow:0 10px 26px var(--shadow);padding:18px 16px}.wide{grid-column:1/-1}
 h2{font-size:20px;line-height:1.35;margin:0}.card>p{margin:4px 0 10px;font-size:14px;color:var(--sub)}
 .plot{position:relative}canvas{display:block;width:100%;touch-action:pan-y}
 .tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:10px;padding:6px 10px;font-size:13px;line-height:1.5;white-space:pre;font-variant-numeric:tabular-nums}
@@ -40,25 +40,27 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size
 .scroll{overflow:auto;max-height:340px}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
 td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left}
 th{position:sticky;top:0;background:var(--card)}
-figure{margin:0}figure img{width:100%;display:block;border-radius:14px;border:1px solid var(--line)}figcaption{font-size:14px;color:var(--sub);padding:8px 2px}
+figure{margin:0}figure img{width:100%;display:block;border-radius:22px;border:1px solid var(--line);box-shadow:0 10px 26px var(--shadow)}figcaption{font-size:14px;color:var(--sub);padding:8px 2px}
 form[hidden],header[hidden]{display:none}
 @media(display-mode:standalone){#gate{min-height:calc(100dvh - 44px)!important}}
 #gate{display:flex;min-height:100vh;min-height:100dvh;padding:32px 24px}#gate[hidden]{display:none}
 .gate-in{margin:auto;width:100%;max-width:340px;text-align:center}.gate-in img{width:84px;height:84px;border-radius:50%}
 .gate-in h1{font-size:24px;font-weight:700;letter-spacing:.1em;margin:12px 0 4px}.gate-lead{margin:0;font-size:14px;color:var(--sub)}
 .gate-in label{display:block;text-align:left;font-size:13px;font-weight:700;color:var(--stroke);margin:28px 0 6px}
-.field{position:relative}.field input{width:100%;min-height:50px;padding:12px 64px 12px 16px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+.field{position:relative}.field input{width:100%;min-height:50px;padding:12px 64px 12px 16px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink)}
 .field input:focus{outline:none;border-color:#F8CA3F;box-shadow:0 0 0 3px rgb(248 202 63/.3)}
 #peek{position:absolute;top:0;right:0;height:100%;padding:0 16px;font:inherit;font-size:13px;font-weight:700;color:var(--c1);background:none;border:0;cursor:pointer}
 /* アプリのように開いたとき（ホーム画面から）は、ブラウザの「戻る」が無いので、探究タウンアプリにもどるリンクを出す */
 .back{display:none}@media(display-mode:standalone){.back{display:flex;align-items:center;min-height:44px;width:max-content;padding:0 16px;font-size:14px;font-weight:700;color:var(--c1);text-decoration:none}}
 #msg{margin:6px 0 0;text-align:left;font-size:13px;color:light-dark(#b3261e,#ff9c8f)}#msg:empty{display:none}#msg.wait{color:var(--sub)}
-#gate .go{width:100%;min-height:48px;margin-top:14px;border:1px solid light-dark(#F8CA3F,#8a6d0c);border-radius:12px;background:light-dark(#FFF3C9,#3b2f00);color:light-dark(#7a4a00,#F5E8C0)}
+#gate .go{width:100%;min-height:48px;margin-top:14px;border:1px solid light-dark(#F8CA3F,#8a6d0c);border-radius:999px;background:light-dark(#FFF3C9,#3b2f00);color:light-dark(#7a4a00,#F5E8C0)}
 .go,.save{min-height:44px;border:0;border-radius:999px;background:#F8CA3F;color:#3D3420;font-size:15px;font-weight:700;padding:0 22px;cursor:pointer}.go:disabled{opacity:.5}
 figcaption{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .lead{grid-column:1/-1;margin:0;font-size:15px}
 footer{max-width:1072px;margin:auto;padding:8px 16px 48px;font-size:13px;color:var(--sub)}
 @media(max-width:760px){section{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:400px){.seg button{padding:0 14px}}
+@media(max-width:375px){.kpis div:first-child .num{font-size:50px;white-space:nowrap}}
 </style>
 </head>
 <body>
@@ -69,9 +71,9 @@ footer{max-width:1072px;margin:auto;padding:8px 16px 48px;font-size:13px;color:v
 <form id="gate" autocomplete="off" hidden><div class="gate-in"><img alt="" src="images/qtan-icon.png"><h1>運営用</h1><p class="gate-lead">探究タウンの運営専用ページです</p>
 <label for="pass">合言葉</label><div class="field"><input type="password" id="pass" autocapitalize="off" placeholder="合言葉を入力" aria-describedby="msg"><button type="button" id="peek" aria-label="入力した文字を表示">表示</button></div>
 <p id="msg" role="status"></p><button class="go">ひらく</button></div></form>
-<div id="app" hidden><div class="bar"><div class="seg" id="tabs"><button data-v="ops">運営用</button><button data-v="pub">発信用</button></div>
-<div class="seg" id="period"><button data-v="12">この1年</button><button data-v="0">全期間</button></div>
-<div class="seg" id="shape"><button data-v="sq">正方形</button><button data-v="wide">横長</button></div></div>
+<div id="app" hidden><div class="bar"><div class="seg" id="tabs"><button data-v="pub">発信用</button><button data-v="ops">運営用</button></div>
+<div class="seg" id="period"><button data-v="0">全期間</button><button data-v="12">この1年</button></div>
+<div class="seg" id="shape"><button data-v="sq">正方形</button><button data-v="tall">縦長</button><button data-v="wide">横長</button></div></div>
 <main><section id="ops"></section><section id="pub" hidden></section></main>
 <footer>会員数・入退会・イベント数は「年表」シート、世代と活動拠点は「探究者DB」シートを集計して表示します。タウンニュースは「統計グラフ」「集計表」、参加人数は Notion の記録です（古い分は「TYT・BAR」「その他」シート）。活動拠点は、複数書いている人も最初の1つで数えます。発信用では、5名未満の項目をほかの項目とまとめます。</footer></div>
 <script>{
@@ -94,14 +96,14 @@ const fold=(a,max)=>{const s=[...a].sort((x,y)=>y.v-x.v);let k=s.filter(x=>x.v>=
 while(q&&q<5&&k.length>1)q+=k.pop().v;k=a.filter(x=>k.includes(x));return q?[...k,{n:'その他',v:q,etc:1}]:k};
 
 const pubGen=()=>{const a=GEN.find(x=>x.n=='小学生'),b=GEN.find(x=>x.n=='中学生');return!a||!b||a.v>=5&&b.v>=5?GEN:[{n:'小・中学生',v:a.v+b.v},...GEN.filter(x=>x!=a&&x!=b)]};
-const st={tab:'ops',period:12,shape:'sq'};
+const st={tab:'pub',period:0,shape:'sq'};   // 開いたときの表示：発信用・全期間
 const data=()=>st.period?M.slice(-st.period):M;
 const span=()=>st.period?'この1年':'これまで';
 const NAMES=['bg','card','line','ink','sub','stroke','area','axis','c1','c2','c3','c4','c5','c0'];
-const LIGHT={bg:'#FFFDF8',card:'#fff',line:'#EEE6D5',ink:'#3D3420',sub:'#756b5a',stroke:'#A95D17',area:'#F8CA3F',axis:'#cfc4ac',c1:'#257de0',c2:'#f47230',c3:'#00b894',c4:'#f2a600',c5:'#ee7fac',c0:'#b3ab9b'};
+const LIGHT={bg:'#FFFDF8',card:'#fff',line:'#EEE6D5',ink:'#4A4234',sub:'#756b5a',stroke:'#A95D17',area:'#F8CA3F',axis:'#cfc4ac',c1:'#257de0',c2:'#f47230',c3:'#00b894',c4:'#f2a600',c5:'#ee7fac',c0:'#b3ab9b'};
 const theme=()=>{const e=document.createElement('i');document.body.append(e);const o={};for(const n of NAMES){e.style.color=`var(--${n})`;o[n]=getComputedStyle(e).color}e.remove();return o};
-const MARU="'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif",SANS="'Noto Sans JP','Hiragino Sans',sans-serif";
-const text=(c,s,x,y,size,color,al='left',w=400,f=SANS)=>{c.font=`${w} ${size}px ${f}`;c.fillStyle=color;c.textAlign=al;c.fillText(s,x,y)};
+const MARU="'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif",SANS=MARU;
+const text=(c,s,x,y,size,color,al='left',w=500,f=SANS)=>{c.font=`${w} ${size}px ${f}`;c.fillStyle=color;c.textAlign=al;c.fillText(s,x,y)};
 const nice=v=>{const p=10**Math.floor(Math.log10(v||1));for(const k of[1,2,2.5,4,5,10])if(k*p>=v)return k*p};
 
 // ── グラフ（画面でも、保存する画像でも同じものを使う）
@@ -188,21 +190,38 @@ cv.onpointermove=cv.onpointerdown=at;cv.onpointerleave=e=>{if(e.pointerType=='mo
 cv.onkeydown=e=>{const k={ArrowLeft:-1,ArrowRight:1}[e.key];if(k){e.preventDefault();show(cur+k)}}}}
 
 // ── 発信用の画像。いつも明るい配色で作る
-function poster(id){const c=CH[id],d=c.data?c.data():data(),T=LIGHT,sq=st.shape=='sq',W=sq?1080:1600,H=sq?1080:900,p=64,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
-x.fillStyle='#F8CA3F';x.fillRect(0,0,W,H);x.fillStyle=T.card;x.beginPath();x.roundRect(32,32,W-64,H-164,40);x.fill();
-let y=p+64;text(x,c.cap||c.s.replace(/（.*/,''),p+16,y,44,T.ink,'left',900,MARU);
-if(c.big){const[n,u]=c.big(d);y+=132;text(x,n,p+16,y,132,T.ink,'left',900,MARU);const nw=x.measureText(n).width;text(x,u,p+30+nw,y,48,T.ink,'left',900,MARU);
-text(x,c.side?c.side(d):id=='member'?`${L.y}年${L.m}月時点`:`${d[0].y}年${d[0].m}月〜${L.y}年${L.m}月`,W-p-16,y,30,T.sub,'right');
-if(c.note)text(x,c.note,W-p-16,p+62,26,T.sub,'right');
-if(c.key){let k=W-p-16;for(const[n2,q]of[...c.key].reverse()){text(x,n2,k,p+62,30,T.ink,'right');k-=x.measureText(n2).width+40;x.fillStyle=T[q];x.beginPath();x.roundRect(k,p+36,28,28,6);x.fill();k-=28}}}
-const b={x:p+16,y:y+40,w:W-2*p-32,h:H-164-y-40};
-if(c.pie){const f=sq?34:40;b.y+=10;donut(x,b,colored(fold(id=='gen'?pubGen():c.pie,MAX)),T,f)}else c.draw(x,b,d,T,28);
-const im=$('qtan');if(im.complete&&im.naturalWidth){x.save();x.beginPath();x.arc(76,H-66,40,0,7);x.fillStyle='#fff';x.fill();x.clip();x.drawImage(im,36,H-106,80,80);x.restore()}
-text(x,'探究タウン',134,H-51,42,T.ink,'left',900,MARU);text(x,`${L.y}年${L.m}月時点${DEMO?'・見本の数字です':''}`,W-40,H-53,28,T.ink,'right',700);return cv.toDataURL('image/png')}
-function pub(){$('pub').innerHTML='<p class="lead">外に出してよい統計だけを並べています。「保存」を押すか、画像を長押しして保存してください。</p>'+PUB.filter(id=>!CH[id].pub||CH[id].pub()).map(id=>`<figure><img alt="${CH[id].cap||CH[id].s}の画像" src="${poster(id)}"><figcaption>${CH[id].cap||CH[id].s}<button class="save" data-id="${id}">保存</button></figcaption></figure>`).join('')}
+// 正方形・縦長は Instagram 用。プロフィールの一覧では縦長(3:4)に切り抜かれて左右が欠けることがあるので、見出し・数字・名前は中央の SAFE の幅に収める
+// 横長はスライド用。貼ったときに縮めても読めるよう、左に見出しと数字、右に大きなグラフを置く
+const SIZE={sq:[1080,1080],tall:[1080,1350],wide:[1920,1080]},SHAPE={sq:'1x1',tall:'4x5',wide:'16x9'},SAFE=800;
+function posterText(id){const c=CH[id],d=c.data?c.data():data(),now=`${L.y}年${L.m}月時点`,a=c.pie&&fold(id=='gen'?pubGen():c.pie,MAX);
+let big=c.big?.(d);if(a){const all=a.reduce((p,x)=>p+x.v,0),b=a.filter(x=>!x.etc).sort((x,y)=>y.v-x.v)[0];if(b)big=[Math.round(b.v/all*100),`%が${b.n}`]}   // 5名未満をまとめたあとの項目から選ぶ
+return{d,a,big,title:c.cap||c.s.replace(/（.*/,''),when:a||id=='keep'||id=='member'?now:`${d[0].y}年${d[0].m}月〜${L.y}年${L.m}月`,more:[c.side?.(d),c.note].filter(Boolean)}}
+function poster(id){const c=CH[id],T=LIGHT,[W,H]=SIZE[st.shape],wide=st.shape=='wide',tall=st.shape=='tall',{d,a,big,title,when,more}=posterText(id);
+const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+const width=(s,size,w)=>{x.font=`${w} ${size}px ${MARU}`;return x.measureText(s).width},fit=(s,size,w,max)=>Math.min(size,size*max/width(s,size,w));
+const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#FFE99A');g.addColorStop(.6,'#FFF8DC');g.addColorStop(1,'#FFF3C4');x.fillStyle=g;x.fillRect(0,0,W,H);
+const dot=(X,Y,R,color)=>{x.beginPath();x.arc(X,Y,R,0,7);x.fillStyle=color;x.fill()};dot(W-30,20,150,'rgb(248 202 63/.35)');dot(wide?40:20,wide?H-20:H-60,120,'rgb(48 106 167/.10)');
+const max=wide?570:SAFE,al=wide?'left':'center',ax=wide?90:W/2,ns=wide?220:tall?190:156,us=wide?60:54;let y=wide?250:tall?124:100;
+text(x,title,ax,y,fit(title,wide?52:50,700,max),T.stroke,al,700);
+if(big){const n=String(big[0]),u=big[1];y+=wide?230:tall?190:156;let nw=width(n,ns,900),k=us,uw=width(u,k,900);
+if(wide&&nw+12+uw>max){text(x,n,ax,y,ns,T.ink,'left',900);y+=88;text(x,u,ax,y,fit(u,us,900,max),T.ink,'left',900)}
+else{k=fit(u,us,900,max-nw-12);uw=width(u,k,900);const left=wide?ax:ax-(nw+12+uw)/2;text(x,n,left,y,ns,T.ink,'left',900);text(x,u,left+nw+12,y,k,T.ink,'left',900)}}
+if(wide){y+=76;for(const s of[when,...more]){text(x,s,ax,y,fit(s,36,500,max),T.sub,al);y+=54}}
+else{y+=tall?66:56;const s=[when,...more].join('　');text(x,s,ax,y,fit(s,32,500,SAFE),T.sub,al)}
+const box=wide?{x:710,y:70,w:W-710-70,h:H-140}:{x:44,y:y+(tall?44:32),w:W-88};if(!wide)box.h=H-(tall?136:112)-box.y;
+x.save();x.shadowColor='rgb(119 91 38/.16)';x.shadowBlur=40;x.shadowOffsetY=12;x.fillStyle=T.card;x.beginPath();x.roundRect(box.x,box.y,box.w,box.h,52);x.fill();x.restore();
+const pad=wide?52:36,b={x:box.x+pad,y:box.y+pad,w:box.w-2*pad,h:box.h-2*pad};
+if(c.key){const f=wide?36:32,ws=c.key.map(k=>width(k[0],f,700)+f*1.4);let k=box.x+box.w/2-(ws.reduce((p,q)=>p+q,0)+f*1.4*(ws.length-1))/2;
+c.key.forEach(([n,q],i)=>{x.fillStyle=T[q];x.beginPath();x.roundRect(k,b.y+2,f*.95,f*.95,f*.3);x.fill();text(x,n,k+f*1.4,b.y+f*.86,f,T.ink,'left',700);k+=ws[i]+f*1.4});b.y+=f*1.6;b.h-=f*1.6}
+if(a){b.x+=10;b.w-=20;donut(x,b,a,T,wide?42:tall?38:34)}else c.draw(x,b,d,T,wide?36:32);
+const name='探究タウン',fs=wide?44:42,r=wide?42:36,fy=wide?H-108:H-(tall?68:56),total=r*2+18+width(name,fs,900),fx=wide?ax:W/2-total/2,im=$('qtan');
+if(im.complete&&im.naturalWidth){x.save();x.beginPath();x.arc(fx+r,fy,r,0,7);x.fillStyle='#fff';x.fill();x.clip();x.drawImage(im,fx,fy-r,r*2,r*2);x.restore()}
+text(x,name,fx+r*2+18,fy+fs*.36,fs,T.ink,'left',900);
+if(DEMO)text(x,'見本の数字です',wide?ax:W-44,wide?H-40:H-24,24,T.sub,wide?'left':'right');return cv.toDataURL('image/png')}
+function pub(){$('pub').innerHTML='<p class="lead">外に出してよい統計だけを並べています。「保存」を押すか、画像を長押しして保存してください。<br>正方形・縦長（4:5）は Instagram 用、横長（16:9）はスライド用です。</p>'+PUB.filter(id=>!CH[id].pub||CH[id].pub()).map(id=>`<figure><img alt="${CH[id].cap||CH[id].s}の画像" src="${poster(id)}"><figcaption>${CH[id].cap||CH[id].s}<button class="save" data-id="${id}">保存</button></figcaption></figure>`).join('')}
 
 // 保存: スマホは共有メニュー(「画像を保存」やSNSのアプリ)、使えないときはダウンロード
-$('pub').onclick=async e=>{const id=e.target.dataset?.id;if(!id)return;const src=e.target.closest('figure').querySelector('img').src,name=`tankyutown_${id}_${L.y}${String(L.m).padStart(2,'0')}.png`;
+$('pub').onclick=async e=>{const id=e.target.dataset?.id;if(!id)return;const src=e.target.closest('figure').querySelector('img').src,name=`tankyutown_${id}_${SHAPE[st.shape]}_${L.y}${String(L.m).padStart(2,'0')}.png`;
 const bin=atob(src.split(',')[1]),file=new File([Uint8Array.from(bin,c=>c.charCodeAt(0))],name,{type:'image/png'});
 if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return}catch(err){if(err.name=='AbortError')return}}
 const a=document.createElement('a');a.href=src;a.download=name;a.click()};
@@ -226,8 +245,8 @@ if(d.error)throw new Error('集計できませんでした：'+(d.message||d.err
 stored(pass);start(d)}catch(e){gate(e.message)}}
 $('peek').onclick=()=>{const show=$('pass').type=='password';$('pass').type=show?'text':'password';$('peek').textContent=show?'隠す':'表示';$('peek').setAttribute('aria-label',show?'入力した文字を隠す':'入力した文字を表示')};
 $('gate').onsubmit=e=>{e.preventDefault();const v=$('pass').value.trim();if(v)load(v)};
-function fonts(){const words=document.body.textContent.replace(/\s/g,'')+'0123456789%〜時点名回';
-Promise.all([document.fonts.load("900 40px 'Zen Maru Gothic'",words),document.fonts.load("400 16px 'Noto Sans JP'",words),document.fonts.load("700 16px 'Noto Sans JP'",words),$('qtan').decode()].map(p=>p.catch(()=>{}))).then(render)}
+function fonts(){const words=[...new Set(document.body.textContent+JSON.stringify(ALL)+PUB.map(id=>{const t=!CH[id].pub||CH[id].pub()?posterText(id):{};return JSON.stringify([t.big,t.title,t.when,t.more,CH[id].key])}).join('')+'0123456789%〜年月時点名回か小・中学生その他見本の数字です探究タウン')].join('').replace(/\s/g,'');   // 画像の中だけに出る文字も読み込む
+Promise.all([document.fonts.load("900 40px 'Zen Maru Gothic'",words),document.fonts.load("500 16px 'Zen Maru Gothic'",words),document.fonts.load("700 16px 'Zen Maru Gothic'",words),$('qtan').decode()].map(p=>p.catch(()=>{}))).then(render)}
 if(DEMO)start(demo());else if(stored())load(stored());else gate();
 let lastW=innerWidth;addEventListener('resize',()=>{if(innerWidth!=lastW){lastW=innerWidth;if(L&&st.tab=='ops')ops()}});
 const mo=new MutationObserver(()=>L&&st.tab=='ops'&&ops());mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});

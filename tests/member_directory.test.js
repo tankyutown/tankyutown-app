@@ -211,6 +211,19 @@ console.log('gas member_directory: OK', keys.length, 'columns');
   assert.ok(old.includes("location.replace('staff.html' + location.search)") && !/統計|集計/.test(old));
   console.log('staff.html: gate OK');
 
+  // 統計サイト：開いたときは「発信用」「全期間」。発信用の画像は3サイズで、見出しの数字も5名未満をまとめたあとの項目から選ぶ
+  assert.ok(stats.includes("const st={tab:'pub',period:0,shape:'sq'};"));
+  assert.ok(stats.includes('const SIZE={sq:[1080,1080],tall:[1080,1350],wide:[1920,1080]}'));
+  for (const v of ['sq', 'tall', 'wide']) assert.ok(stats.includes(`<button data-v="${v}">`));
+  {
+    const part = (a, b) => stats.slice(stats.indexOf(a), stats.indexOf(b));
+    const code = part('const fold=', 'const st={') + part('function posterText(id){', 'function poster(id){');
+    const head = (GEN) => new Function('GEN', "const ABROAD='海外・その他',MAX=5,L={y:2026,m:12},CH={gen:{s:'世代の構成',pie:GEN}},data=()=>[];" + code + "return posterText('gen')")(GEN);
+    const t = head([{ n: '小学生', v: 3 }, { n: '中学生', v: 47 }, { n: '高校生', v: 30 }, { n: '大学生・学生', v: 20 }]);
+    assert.deepStrictEqual([t.big, t.when, t.a.map(x => x.n)], [[50, '%が小・中学生'], '2026年12月時点', ['小・中学生', '高校生', '大学生・学生']]);
+    console.log('staff.html: posters OK');
+  }
+
   // iPhone のホーム画面のアイコン（探究タウンアプリだけ）：180×180 で、透明を含まない（PNG の色の種類 2 = 透明なし）
   assert.ok(html.includes('id="touchIcon" href="images/apple-touch-icon.png"') && !stats.includes('apple-touch-icon'));
   for (const name of ['apple-touch-icon', 'apple-touch-icon-dark']) {
