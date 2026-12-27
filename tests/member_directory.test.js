@@ -43,7 +43,7 @@ console.log('gas member_directory: OK', keys.length, 'columns');
     Session: { getScriptTimeZone: () => 'Asia/Tokyo' },
   };
   const names = Object.keys(stubs);
-  const g = new Function(...names, src + '; return {getMemberDirectoryJson, checkPassphrase, doGet};')(...names.map(n => stubs[n]));
+  const g = new Function(...names, src + '; return {getMemberDirectoryJson, checkPassphrase, doGet, buildEventList};')(...names.map(n => stubs[n]));
   const call = (e) => JSON.parse(g.getMemberDirectoryJson(e).text);
 
   assert.deepStrictEqual(call(undefined), { error: 'no_request' });
@@ -61,6 +61,23 @@ console.log('gas member_directory: OK', keys.length, 'columns');
   // doGet：page=members のときだけ渡す。ほかの page には何も返さない
   assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'members', pass: 'たんきゅうタウン2026' } }).text), [{ '名前': 'ざいせき' }]);
   assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'other', pass: 'たんきゅうタウン2026' } }).text), { error: 'unknown_page' });
+  // イベント一覧：メンバー一覧と同じ合言葉。違うときはシートを読まない
+  {
+    const before = sheetReads;
+    assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'events', pass: 'ちがう合言葉です' } }).text), { error: 'wrong_passphrase' });
+    assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'events' } }).text), { error: 'wrong_passphrase' });
+    assert.strictEqual(sheetReads, before);
+    assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'events', pass: 'たんきゅうタウン2026' } }).text), { kinds: [] });
+    const row = (id, when, kind) => [id, 'e', when, 'T' + id, kind, 'Zoom', '説明', '', 'mark'];
+    const out = g.buildEventList(
+      [['ID', '更新', '日時', 'タイトル', '種類', '場所', '説明', 'フライヤー', '画像の印'],
+        row('1', '2025-01-01', 'その他'), row('2', '2025-02-01', 'その他'), row('3', '2026-01-01', 'トーク'), row('4', '2026-03-01', 'トーク'),
+        row('5', '2026-02-01', '会議'), row('6', '2026-02-01', '先頭'), ['', '', '', '', '', '', '', '', '']],
+      [['種類', '説明', '並び順', '表示しない'], ['トーク', 'おしゃべりの会', '', ''], ['会議', '', '', '✓'], ['先頭', '', 1, '']]);
+    assert.deepStrictEqual(out.kinds.map(k => [k.name, k.about, k.events.map(e => e.title).join()]),
+      [['先頭', '', 'T6'], ['トーク', 'おしゃべりの会', 'T4,T3'], ['その他', '', 'T2,T1']]);
+    assert.deepStrictEqual(Object.keys(out.kinds[0].events[0]), ['when', 'title', 'place', 'text', 'flyer']);   // Notion のIDなどは渡さない
+  }
   // 運営ツールのファイル（town_tools.gs）が無いときは、group も何も返さない。news（タウンニュース生成）は廃止
   assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'group', pass: 'たんきゅうタウン2026' } }).text), { error: 'unknown_page' });
   assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'news', pass: 'たんきゅうタウン2026' } }).text), { error: 'unknown_page' });
@@ -194,10 +211,23 @@ console.log('gas member_directory: OK', keys.length, 'columns');
 
   // 詳細を下にフリックして閉じる：大きく引くか、すばやくはじいたときだけ閉じる
   {
-    const code = html.slice(html.indexOf('function isCloseSwipe('), html.indexOf('(function setUpPopupSwipe'));
+    const code = html.slice(html.indexOf('function isCloseSwipe('), html.indexOf('function setUpPopupSwipe'));
     const close = new Function(code + '; return isCloseSwipe;')();
     assert.deepStrictEqual([close(150, 900), close(60, 80), close(60, 900), close(20, 10), close(-200, 100)], [true, true, false, false, false]);
     console.log('index.html: swipe to close OK');
+  }
+
+  // イベント一覧：日付の書き方・これからのイベントの見分け・種類の名前の分け方
+  {
+    const code = html.slice(html.indexOf('function splitKind('), html.indexOf('// フライヤー。無い'));
+    const f = new Function(code + '; return { splitKind, eventDate, isUpcoming };')();
+    assert.deepStrictEqual(f.splitKind('🎉｜メンバー交流会！'), { icon: '🎉', label: 'メンバー交流会！' });
+    assert.deepStrictEqual(f.splitKind('読書会'), { icon: '🎪', label: '読書会' });
+    assert.strictEqual(f.eventDate('2026-12-20T21:00'), '2026年12月20日(日) 21:00');
+    assert.strictEqual(f.eventDate('2026-12-20', true), '12/20(日)');
+    const now = new Date('2026-12-20T12:30:00Z');   // 日本時間 21:30
+    assert.deepStrictEqual(['2026-12-20T21:00', '2026-12-20T22:00', '2026-12-20', '2026-12-19'].map(w => f.isUpcoming(w, now)), [false, true, true, false]);
+    console.log('index.html: events OK');
   }
 
   // 運営用の合言葉の画面には、何のページか書かない（統計の見出しは、合言葉が合うまで隠しておく）

@@ -17,6 +17,7 @@
        ページから届いた合言葉が一致したときだけデータを返す。未設定なら、だれにも返さない。
      ・合言葉を変えるときは、このプロパティを書き換えるだけ（再デプロイ不要）。
      ・ページからの問い合わせは、このファイルの doGet(e) が受け取る（このプロジェクトの doGet はここだけ）。
+     ・page=events は、イベント一覧（シート「イベント一覧」「イベント種類」）を渡す。合言葉はメンバー一覧と同じ。
      ・page=group は、運営ツール（tankyutown/Tankyutown の gas/town_tools.gs の townToolPage）に回す。
        運営ツールは別の合言葉（TOWN_TOOLS_PASSPHRASE）で守られている。
      ・page=stats は、統計サイト（tankyutown/Tankyutown の gas/stats.gs の statsPage）に回す。別の合言葉（STATS_PASSPHRASE）で守られている。
@@ -47,6 +48,10 @@ const PUBLIC_COLUMNS = [
 // （CacheServiceは1件あたり100KBまでのため、余裕を持って90,000文字に分割）
 const CACHE_CHUNK_SIZE = 90000;
 const CACHE_TTL_SECONDS = 300; // キャッシュ保持時間（5分）
+// イベント一覧のシート（tankyutown/Tankyutown の events/event_archive.py と同じ名前）
+const EVENT_LIST_SHEET = "イベント一覧";
+const EVENT_KIND_SHEET = "イベント種類";
+const EVENT_CACHE_KEY = "eventListData_v1";
 const MEMBER_CACHE_KEY = "memberDirectoryData_v10"; // 渡す中身を変えたら、名前を変える（古いキャッシュを使わないため）
 /* ============================================================ */
 
@@ -77,6 +82,7 @@ function jsonOutput(value) {
 function doGet(e) {
   const page = e && e.parameter ? e.parameter.page : "";
   if (page === "members") return getMemberDirectoryJson(e);
+  if (page === "events") return getEventListJson(e);
   // 運営ツール（グループ分け）。合言葉の確認は townToolPage が行う
   if (page === "group" && typeof townToolPage === "function") return townToolPage(e);
   // 1on1のお誘いツール（メンバー用。合言葉は探究者DBと同じ。確認は oneOnOnePage が行う）
@@ -86,8 +92,8 @@ function doGet(e) {
   return jsonOutput({ error: "unknown_page" });
 }
 
-// 探究者DBのデータを返す（合言葉が合うときだけ）
-function getMemberDirectoryJson(e) {
+// 合言葉を確かめる。合っていれば null、違うときはページに返すエラーを返す
+function rejectWithoutPassphrase(e) {
   if (!e || !e.parameter) {
     // 呼び出し側が e を渡していない（doGet の修正漏れ）。データは返さない
     return jsonOutput({ error: "no_request" });
@@ -98,6 +104,13 @@ function getMemberDirectoryJson(e) {
     if (result === "wrong") Utilities.sleep(1500); // 総当たりで試されにくくする
     return jsonOutput({ error: result === "wrong" ? "wrong_passphrase" : "not_configured" });
   }
+  return null;
+}
+
+// 探究者DBのデータを返す（合言葉が合うときだけ）
+function getMemberDirectoryJson(e) {
+  const rejected = rejectWithoutPassphrase(e);
+  if (rejected) return rejected;
 
   const cache = CacheService.getScriptCache();
 
@@ -113,6 +126,59 @@ function getMemberDirectoryJson(e) {
   writeToCache(cache, MEMBER_CACHE_KEY, json);
 
   return jsonOutput(json);
+}
+
+// イベント一覧を返す（合言葉が合うときだけ）。シートは tankyutown/Tankyutown の events/event_archive.py が毎朝書く
+function getEventListJson(e) {
+  const rejected = rejectWithoutPassphrase(e);
+  if (rejected) return rejected;
+
+  const cache = CacheService.getScriptCache();
+  const cachedJson = readFromCache(cache, EVENT_CACHE_KEY);
+  if (cachedJson) return jsonOutput(cachedJson);
+
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  const list = book.getSheetByName(EVENT_LIST_SHEET), kinds = book.getSheetByName(EVENT_KIND_SHEET);
+  if (!list || !kinds) return jsonOutput({ error: "not_ready" }); // まだ一度も作られていない
+  const json = JSON.stringify(buildEventList(list.getDataRange().getValues(), kinds.getDataRange().getValues()));
+  writeToCache(cache, EVENT_CACHE_KEY, json);
+  return jsonOutput(json);
+}
+
+// 2枚のシートの値 → { kinds: [{ name, about, events: [{ when, title, place, text, flyer }] }] }
+// 「表示しない」に何か書いてある種類は渡さない。並びは「並び順」の小さい順、空欄は回数の多い順（「その他」は最後）
+function buildEventList(listValues, kindValues) {
+  const table = values => {
+    const head = values[0].map(h => String(h).trim());
+    return values.slice(1).map(row => name => {
+      const i = head.indexOf(name);
+      return i < 0 ? "" : String(row[i]).trim();
+    });
+  };
+  const kinds = {};
+  table(kindValues).forEach(get => {
+    const order = parseFloat(get("並び順"));
+    if (get("種類")) kinds[get("種類")] = { about: get("説明"), order: isNaN(order) ? Infinity : order, hidden: get("表示しない") !== "" };
+  });
+  const byKind = {};
+  table(listValues).forEach(get => {
+    const name = get("種類");
+    if (!name || !get("日時") || (kinds[name] && kinds[name].hidden)) return;
+    (byKind[name] = byKind[name] || []).push({
+      when: get("日時"), title: get("タイトル"), place: get("場所"), text: get("説明"), flyer: get("フライヤー"),
+    });
+  });
+  const last = name => /その他$/.test(name) ? 1 : 0;
+  const order = name => kinds[name] ? kinds[name].order : Infinity;
+  return {
+    kinds: Object.keys(byKind)
+      .sort((a, b) => (order(a) === order(b) ? last(a) - last(b) || byKind[b].length - byKind[a].length : order(a) - order(b)))
+      .map(name => ({
+        name: name,
+        about: kinds[name] ? kinds[name].about : "",
+        events: byKind[name].sort((a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : 0)), // 新しい順
+      })),
+  };
 }
 
 // シートの値（1行目が見出し）→ Webページに渡すメンバーの配列

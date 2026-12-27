@@ -847,9 +847,58 @@ body { background: linear-gradient(var(--accent-light), var(--bg) 340px) no-repe
 /* マップは、上下にスクロールしなくても全部見えるよう、画面の残りの高さに合わせる（タグの絞り込みを開いて狭くなったときだけスクロールする） */
 @media (max-width: 600px), (pointer: coarse) {
   body.map-mode { display: flex; flex-direction: column; min-height: 0; height: 100vh; height: 100dvh; }
-  body.map-mode > .header, body.map-mode > .controls { flex-shrink: 0; }
+  body.map-mode > .header, body.map-mode > .controls, body.map-mode > .sections { flex-shrink: 0; }
   body.map-mode #viewMap { flex: 1 0 auto; display: flex; padding-bottom: 28px; }
   body.map-mode .map-wrap { height: auto; min-height: 280px; }
+}
+
+/* ============================================================
+   メンバー／イベントの切り替えと、イベント一覧
+   ============================================================ */
+.sections { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; max-width: 420px; margin: 1rem auto 0; padding: 4px; width: calc(100% - 4rem);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 999px; box-shadow: 0 4px 14px rgba(119,91,38,.08); }
+.section-btn { min-height: 40px; border: 0; border-radius: 999px; background: none; color: var(--text-muted); font: 700 14px var(--font-main); cursor: pointer; }
+.section-btn[aria-pressed="true"] { background: var(--yellow); color: var(--on-yellow); }
+.section-btn:focus-visible, .ev-kind:focus-visible, .ev-card:focus-visible, .ev-back:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.ev-view { display: none; padding: 1.25rem 2rem 3rem; }
+body.events-mode .controls, body.events-mode .view { display: none !important; } /* スマホのマップ（#viewMap）の指定より優先する */
+body.events-mode .ev-view { display: block; }
+body.events-mode { height: auto !important; }
+.ev-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.ev-kind, .ev-card { padding: 0; font-family: var(--font-main); color: var(--text); text-align: left; cursor: pointer; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.ev-kind:hover, .ev-card:hover { border-color: var(--yellow); }
+.ev-kind { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: stretch; min-height: 116px; }
+.ev-kind-body { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 12px 14px; }
+.ev-kind-name { font-size: 15px; font-weight: 700; line-height: 1.4; }
+.ev-kind-about { font-size: 12px; line-height: 1.6; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ev-kind-meta { margin: 0; font-size: 11px; color: var(--text-muted); }
+.ev-flyer { display: flex; align-items: center; justify-content: center; background: var(--map-bg); overflow: hidden; }
+.ev-flyer img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ev-flyer-blank { font-size: 34px; }
+.ev-back { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--accent); font: 700 13px var(--font-main); cursor: pointer; border-radius: 10px; }
+.ev-head { margin: 4px 0 0; padding: 16px 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.ev-head-name { font-size: 18px; line-height: 1.4; }
+.ev-head-about { margin: 6px 0; font-size: 13px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ev-year { margin: 22px 0 10px; font-size: 15px; color: var(--accent); }
+.ev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.ev-card { display: flex; flex-direction: column; border-radius: 20px; }
+.ev-card .ev-flyer { aspect-ratio: 1; width: 100%; }
+.ev-card .ev-flyer img { object-fit: contain; } /* 縦長でも横長でも、フライヤー全体が見えるように */
+.ev-card-date { padding: 10px 12px 0; font-size: 11px; font-weight: 700; color: var(--accent); }
+.ev-soon { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--yellow); color: var(--on-yellow); }
+.ev-card-title { padding: 2px 12px 12px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ev-card-title { max-height: calc(4.5em + 14px); }
+.ev-popup .popup-name { padding-right: 40px; overflow-wrap: anywhere; }
+.ev-when, .ev-place { margin-top: 4px; font-size: 13px; color: var(--text-muted); }
+.ev-popup .ev-flyer { margin-top: 14px; border-radius: 18px; }
+.ev-popup .ev-flyer img { height: auto; }
+.ev-text { margin-top: 14px; white-space: pre-wrap; }
+@media (max-width: 600px) {
+  .sections { width: calc(100% - 32px); margin-top: 12px; max-width: none; }
+  .ev-view { padding: 16px 16px 40px; }
+  .ev-kinds { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .ev-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }
 </style>
 </head>
@@ -891,6 +940,12 @@ body { background: linear-gradient(var(--accent-light), var(--bg) 340px) no-repe
     </div>
   </div>
 </header>
+
+<!-- メンバー一覧とイベント一覧の切り替え -->
+<nav class="sections" aria-label="表示する一覧">
+  <button type="button" class="section-btn" id="secMembers" aria-pressed="true" onclick="openSection('members')">👥 メンバー</button>
+  <button type="button" class="section-btn" id="secEvents" aria-pressed="false" onclick="openSection('events')">🎪 イベント</button>
+</nav>
 
 <div class="controls">
   <div class="controls-row">
@@ -956,6 +1011,16 @@ body { background: linear-gradient(var(--accent-light), var(--bg) 340px) no-repe
       <button class="zoom-btn" onclick="zoomIn()" aria-label="拡大">+</button>
       <button class="zoom-btn" onclick="zoomOut()" aria-label="縮小">−</button>
     </div>
+  </div>
+</div>
+
+<div class="ev-view" id="viewEvents"></div>
+
+<!-- イベント1回分の詳細 -->
+<div class="overlay" id="evOverlay" onclick="if (event.target === this) closeEvent()">
+  <div class="popup ev-popup" id="evPopup" role="dialog" aria-modal="true" aria-labelledby="evTitle">
+    <div class="popup-actions"><button class="popup-close" onclick="closeEvent()" aria-label="閉じる">×</button></div>
+    <div id="evDetail"></div>
   </div>
 </div>
 
@@ -1200,7 +1265,7 @@ async function fetchData() {
       } else {
         processMemberRows([]);
         document.getElementById("cardGrid").innerHTML = '<div class="state-msg">いまは表示できません（設定の準備中です）。時間をおいて開き直してください。</div>';
-        document.getElementById("headerCount").textContent = "準備中";
+        setHeaderCount("members", "準備中");
         console.warn("member directory:", err);
       }
       return;
@@ -1210,7 +1275,7 @@ async function fetchData() {
   } catch(e) {
     if (!cached) {
       document.getElementById("cardGrid").innerHTML = '<div class="state-msg">データの読み込みに失敗しました。<br>Apps ScriptのURLとデプロイ設定を確認してください。</div>';
-      document.getElementById("headerCount").textContent = "エラー";
+      setHeaderCount("members", "エラー");
     }
     // キャッシュ表示が出ている場合は、エラーは静かに無視する
   }
@@ -1253,7 +1318,7 @@ function processMemberRows(rows) {
   computeOrLoadBaseLayout();
   buildTagFilters();
   applyFilters();
-  document.getElementById("headerCount").textContent = allMembers.length + "名";
+  setHeaderCount("members", allMembers.length + "名");
 }
  
 // ---- GoogleドライブURLを画像表示用に自動変換 ----
@@ -1425,8 +1490,9 @@ function resetToDefaultView() {
   // ソートを「入会順（新しい順）」に戻す（内部でapplyFiltersも実行される）
   setSort("joined", "desc");
 
-  // 表示をカードタブに戻す
+  // 表示をメンバー一覧のカードタブに戻す
   switchTab("card");
+  openSection("members");
 }
  
 // ---- ソート ----
@@ -2326,6 +2392,8 @@ window.addEventListener("popstate", () => {
   const st = history.state || {};
   if (!st.qr) document.getElementById("showView").classList.remove("show");
   if (!st.popup) document.getElementById("overlay").classList.remove("show");
+  if (!st.evItem) document.getElementById("evOverlay").classList.remove("show");
+  if (currentSection === "events" && (st.evKind || "") !== shownKind) showEventKind(st.evKind || "");
 });
 // ---- スマホ：詳細を下にフリックして閉じる ----
 // 詳細がいちばん上まで戻っているときに下へ引くと、指に付いて下がる。十分に引くか、すばやくはじくと閉じる
@@ -2333,8 +2401,7 @@ window.addEventListener("popstate", () => {
 function isCloseSwipe(distance, ms) {
   return distance > 110 || (distance > 40 && distance / Math.max(ms, 1) > 0.5);
 }
-(function setUpPopupSwipe() {
-  const popup = document.getElementById("popup");
+function setUpPopupSwipe(popup, close) {
   let start = null; // { x, y, time, dragging }
   const isSheet = () => window.matchMedia("(max-width: 600px)").matches; // 下から出る形のときだけ
   const release = () => { popup.style.transition = ""; popup.style.transform = ""; };
@@ -2364,11 +2431,196 @@ function isCloseSwipe(distance, ms) {
     if (!isCloseSwipe(e.changedTouches[0].clientY - s.y, Date.now() - s.time)) { release(); return; }
     popup.style.transition = "";
     popup.style.transform = "translateY(100%)"; // そのまま下へ引っこめてから閉じる
-    closePopup();
+    close();
     setTimeout(release, 250);
   });
   popup.addEventListener("touchcancel", () => { if (start && start.dragging) release(); start = null; });
-})();
+}
+setUpPopupSwipe(document.getElementById("popup"), closePopup);
+setUpPopupSwipe(document.getElementById("evPopup"), closeEvent);
+
+// ============================================================
+// イベント一覧：種類のカード → 過去の回の一覧 → 1回分の詳細
+// データは、開いたときに GAS（gas/member_directory.gs の page=events）から受け取る。端末には保存しない
+// ============================================================
+let currentSection = "members";
+let eventKinds = null;  // 受け取った種類の一覧。まだなら null
+let shownKind = "";     // 開いている種類の名前。空なら、種類のカードを並べている
+let kindScroll = 0;     // 種類のカードに戻ったとき、前の位置に戻すため
+const headerCounts = { members: "読み込み中…", events: "" };
+
+function setHeaderCount(section, text) {
+  headerCounts[section] = text;
+  document.getElementById("headerCount").textContent = headerCounts[currentSection];
+}
+function openSection(name) {
+  const again = name === currentSection;
+  currentSection = name;
+  document.body.classList.toggle("events-mode", name === "events");
+  document.getElementById("secMembers").setAttribute("aria-pressed", String(name === "members"));
+  document.getElementById("secEvents").setAttribute("aria-pressed", String(name === "events"));
+  document.getElementById("headerCount").textContent = headerCounts[name];
+  if (name === "events") {
+    if (!eventKinds) loadEvents();
+    else if (again && shownKind) openEventKind(""); // 種類を開いているときにもう一度押すと、種類の一覧に戻る
+  } else {
+    // マップを開いたまま隠れていたときのために、大きさを測り直す
+    if (document.getElementById("viewMap").classList.contains("active")) switchTab("map");
+  }
+  if (!again) window.scrollTo(0, 0);
+}
+
+async function loadEvents() {
+  const view = document.getElementById("viewEvents");
+  const say = text => { view.replaceChildren(evEl("div", "state-msg", text)); };
+  const pass = localStorage.getItem(PASS_STORAGE_KEY);
+  if (!pass) return; // 合言葉の画面が出ている
+  say("イベントを読み込んでいます…");
+  setHeaderCount("events", "読み込み中…");
+  let data;
+  try {
+    const res = await fetch(`${APPS_SCRIPT_URL}?page=events&pass=${encodeURIComponent(pass)}`);
+    data = await res.json();
+  } catch (e) {
+    setHeaderCount("events", "");
+    say("読み込めませんでした。通信の状態を確かめて、右上のメニューの「最新の情報に更新」を押してください。");
+    return;
+  }
+  if (data.error === "wrong_passphrase") { // 合言葉が変わった。fetchData と同じく、合言葉の画面からやり直す
+    localStorage.removeItem(PASS_STORAGE_KEY);
+    localStorage.removeItem(MEMBER_CACHE_KEY);
+    sessionStorage.setItem("passGateMessage", "changed");
+    location.reload();
+    return;
+  }
+  if (!Array.isArray(data.kinds)) {
+    setHeaderCount("events", "準備中");
+    say("イベント一覧は準備中です。もうしばらくお待ちください。");
+    return;
+  }
+  eventKinds = data.kinds;
+  setHeaderCount("events", eventKinds.reduce((n, k) => n + k.events.length, 0) + "回");
+  showEventKind(eventKinds.some(k => k.name === shownKind) ? shownKind : "");
+}
+
+function evEl(tag, cls, text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text) el.textContent = text;
+  return el;
+}
+// 「🎉｜メンバー交流会！」→ 絵文字と名前に分ける
+function splitKind(name) {
+  const m = name.match(/^([^｜|]{1,8})[｜|](.+)$/);
+  return m ? { icon: m[1].trim(), label: m[2].trim() } : { icon: "🎪", label: name };
+}
+// 「2026-12-20T21:00」→「2026年12月20日(日) 21:00」
+function eventDate(when, short) {
+  const m = when.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2}))?/);
+  if (!m) return when;
+  const day = "日月火水木金土"[new Date(Date.UTC(+m[1], m[2] - 1, +m[3])).getUTCDay()];
+  return short ? `${+m[2]}/${+m[3]}(${day})` : `${m[1]}年${+m[2]}月${+m[3]}日(${day})${m[4] ? " " + m[4] : ""}`;
+}
+function isUpcoming(when, now = new Date()) {
+  return new Date((when.length === 10 ? when + "T23:59" : when) + ":00+09:00") > now;
+}
+// フライヤー。無い・読み込めないときは、種類の絵文字を出す
+function flyerBox(url, icon, size) {
+  const box = evEl("span", "ev-flyer");
+  const blank = () => box.replaceChildren(evEl("span", "ev-flyer-blank", icon));
+  if (!/^https:\/\/lh3\.googleusercontent\.com\/d\/[\w-]+$/.test(url || "")) { blank(); return box; }
+  const img = document.createElement("img");
+  img.loading = "lazy";
+  img.referrerPolicy = "no-referrer";
+  img.alt = "";
+  img.onerror = blank;
+  img.src = `${url}=w${size}`;
+  box.appendChild(img);
+  return box;
+}
+
+// 種類を開く・種類の一覧に戻る。スマホの「戻る」でも戻れるよう、開くときに履歴に積む
+function openEventKind(name) {
+  if (!name) {
+    if (history.state && history.state.evKind) { history.back(); return; }
+  } else {
+    kindScroll = window.scrollY;
+    try { history.pushState({ evKind: name }, ""); } catch (e) { /* 使えないブラウザでは何もしない */ }
+  }
+  showEventKind(name);
+}
+function showEventKind(name) {
+  if (!eventKinds) return;
+  const kind = eventKinds.find(k => k.name === name);
+  shownKind = kind ? name : "";
+  const view = document.getElementById("viewEvents");
+  view.replaceChildren(...(kind ? eventArchive(kind) : eventKindCards()));
+  window.scrollTo(0, kind ? 0 : kindScroll);
+}
+function eventKindCards() {
+  if (!eventKinds.length) return [evEl("div", "state-msg", "イベントはまだありません")];
+  const grid = evEl("div", "ev-kinds");
+  eventKinds.forEach(k => {
+    const { icon, label } = splitKind(k.name);
+    const card = evEl("button", "ev-kind");
+    card.type = "button";
+    card.onclick = () => openEventKind(k.name);
+    const body = evEl("span", "ev-kind-body");
+    body.append(evEl("span", "ev-kind-name", `${icon} ${label}`));
+    if (k.about) body.append(evEl("span", "ev-kind-about", k.about));
+    const latest = k.events.find(e => !isUpcoming(e.when));
+    body.append(evEl("span", "ev-kind-meta", `全${k.events.length}回` + (latest ? `・最近 ${eventDate(latest.when).split(" ")[0]}` : "")));
+    card.append(flyerBox((k.events.find(e => e.flyer) || {}).flyer, icon, 480), body);
+    grid.append(card);
+  });
+  return [grid];
+}
+function eventArchive(kind) {
+  const { icon, label } = splitKind(kind.name);
+  const back = evEl("button", "ev-back", "← イベントの種類にもどる");
+  back.type = "button";
+  back.onclick = () => openEventKind("");
+  const head = evEl("div", "ev-head");
+  head.append(evEl("h2", "ev-head-name", `${icon} ${label}`));
+  if (kind.about) head.append(evEl("p", "ev-head-about", kind.about));
+  head.append(evEl("p", "ev-kind-meta", `全${kind.events.length}回`));
+  const out = [back, head];
+  let year = "", grid = null;
+  kind.events.forEach(ev => {
+    if (ev.when.slice(0, 4) !== year) {
+      year = ev.when.slice(0, 4);
+      grid = evEl("div", "ev-grid");
+      out.push(evEl("h3", "ev-year", `${year}年`), grid);
+    }
+    const card = evEl("button", "ev-card");
+    card.type = "button";
+    card.onclick = () => openEvent(ev, icon);
+    const date = evEl("span", "ev-card-date", eventDate(ev.when, true));
+    if (isUpcoming(ev.when)) date.append(evEl("span", "ev-soon", "これから"));
+    card.append(flyerBox(ev.flyer, icon, 480), date, evEl("span", "ev-card-title", ev.title));
+    grid.append(card);
+  });
+  return out;
+}
+function openEvent(ev, icon) {
+  const detail = document.getElementById("evDetail");
+  const title = evEl("div", "popup-name", ev.title);
+  title.id = "evTitle";
+  const parts = [title, evEl("div", "ev-when", eventDate(ev.when) + (isUpcoming(ev.when) ? "（これから）" : ""))];
+  if (ev.place) parts.push(evEl("div", "ev-place", "📍 " + ev.place));
+  if (ev.flyer) parts.push(flyerBox(ev.flyer, icon, 1200));
+  if (ev.text) parts.push(evEl("div", "popup-value ev-text", ev.text));
+  detail.replaceChildren(...parts);
+  document.getElementById("evPopup").scrollTop = 0;
+  try { history.pushState({ evKind: shownKind, evItem: true }, ""); } catch (e) { /* 使えないブラウザでは何もしない */ }
+  document.getElementById("evOverlay").classList.add("show");
+}
+function closeEvent() {
+  const overlay = document.getElementById("evOverlay");
+  if (!overlay.classList.contains("show")) return;
+  overlay.classList.remove("show");
+  if (history.state && history.state.evItem) history.back();
+}
 
 // ---- 右上のメニュー（三本線） ----
 function toggleMenu(open = document.getElementById("menuList").hidden) {
@@ -2383,6 +2635,7 @@ document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   if (!document.getElementById("menuList").hidden) { toggleMenu(false); document.getElementById("menuBtn").focus(); return; }
   if (document.getElementById("showView").classList.contains("show")) closeShowView(); // 手前の画面から1つずつ閉じる
+  else if (document.getElementById("evOverlay").classList.contains("show")) closeEvent();
   else closePopup();
 });
 function handleOverlayClick(e) { if(e.target===document.getElementById("overlay")) closePopup(); }
@@ -2394,7 +2647,9 @@ function clearCacheAndReload() {
   mapInitialized = false;
   basePositions = {};
   currentPositions = {};
-  document.getElementById("headerCount").textContent = "読み込み中…";
+  setHeaderCount("members", "読み込み中…");
+  eventKinds = null;
+  if (currentSection === "events") loadEvents();
   fetchData();
 }
 
