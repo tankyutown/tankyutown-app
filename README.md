@@ -42,6 +42,16 @@
 - ページからの問い合わせは tankyutown/tankyutown の `gas/member_directory.gs` の `doGet(e)`・`doPost(e)` が受け取る。この Apps Script のプロジェクトの `doGet`・`doPost` はここだけ（ほかのファイルに書かない）。`page=group` は運営ツール（tankyutown/tankyutown の `gas/town_tools.gs`）に、`page=oneonone` は1on1のお誘いツール（同じく `gas/one_on_one.gs`）に、`page=stats` は統計サイト（同じく `gas/stats.gs`）に回す。
 - 合言葉は全角・半角、前後の空白の違いを区別しない。違うときは、総当たりを遅らせるため1.5秒待ってから返す。
 
+## Discord ログイン（試し中）
+
+合言葉の代わりに、Discord で本人を確かめる。ふだんの画面には出さず、`?login=try` で開くか、合言葉の欄に `discord` と入れたときだけ「Discordでログイン」を出す。決めごとは tankyutown/tankyutown の docs/decisions.md #65、準備・試し方は docs/runbook.md の V。
+
+- 流れ：`startLogin`（使い捨ての `state`・`verifier` を控えて Discord へ） → 戻ってきたら `LOGIN_START` が URL からすぐ消す → `finishLogin`（控えと照らし合わせ、窓口 `LOGIN_API` で証明と引き換える） → `askMember` が、合言葉の代わりに1時間の証明 `login` を GAS に送る。
+- 窓口は Supabase の `app-login`（tankyutown/tankyutown の `supabase/functions/app-login`）。`LOGIN_REDIRECT_URI` は、Discord に登録した住所・窓口の `REDIRECT_URI` と1文字も違わないようにする。
+- メンバー用のデータは、必ず `askMember` で聞く（`askGas` を直接使わない）。だめだったときの後始末は `lostAccess`（端末と画面のデータを消して、入り口からやり直す）。
+- ログインした人は、1on1 で自分をえらばない（GAS がログインした本人に決める）。右上のメニューに「ログアウト」が出る。
+- `index.html` の先頭の Content-Security-Policy で、送り先（`connect-src`）を絞っている。`fetch` の相手を増やすときは足す。
+
 ## 直すとき
 
 - **見た目の雰囲気** … 丸い文字（Zen Maru Gothic）・大きめの角の丸み・淡い黄色とクリーム色・やわらかい影でそろえる（角ばった見た目にしない）。色と角の丸みは `index.html` の先頭の変数（`:root`）、細かい上書きは `<style>` の最後の「まるく、やわらかい雰囲気にするための上書き」にある。雰囲気を直すときは、カードなどの大きさ・並び方は変えない。

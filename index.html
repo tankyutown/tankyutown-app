@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>探究タウンアプリ</title>
+<!-- 読み込み先・送り先を決めたものだけにする（悪いプログラムが混ざっても、よその場所から読み込んだり、データを送ったりしにくくする）。
+     新しい送り先（fetch の相手）を足すときは connect-src に足す -->
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline'; connect-src 'self' data: blob: https://script.google.com https://*.googleusercontent.com https://aplyuvydodtifivlmcio.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
 <link rel="icon" type="image/png" href="images/favicon.png">
 <!-- スマホの「ホーム画面に追加」。アプリのように開く設定（名前・開き方・Android のアイコン）は app.webmanifest -->
 <link rel="manifest" href="app.webmanifest">
@@ -33,11 +36,23 @@
    （末尾に ?page=members は自動で付加されるので含めなくてOK）
    ============================================================ */
 const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyCP1ANo82YhaAGYbP9kk0AWbhY5HDJVmXNUZHqnleFxDIhcWjidx9dOaoQymha6qHL/exec";
+// Discord ログインの窓口（tankyutown/tankyutown の supabase/functions/app-login）
+const LOGIN_API = "https://aplyuvydodtifivlmcio.supabase.co/functions/v1/app-login";
+// ログインのあとに戻ってくる住所。Discord の開発者ポータルに登録したもの・窓口の REDIRECT_URI と、1文字も違わないこと
+const LOGIN_REDIRECT_URI = "https://tankyutown.github.io/tankyutown-app/";
 /* ============================================================
    設定エリアここまで — 以下は編集不要です
    ============================================================ */
-// 合言葉をまだ入れていない端末では、一覧の画面を一瞬も出さず、合言葉の画面だけを出す
-if (!localStorage.getItem("memberDirectoryPass")) document.documentElement.classList.add("locked");
+// Discord から戻ってきたとき（?code=…&state=…）と、試し用の入り口（?login=try）。読んだらすぐ URL から消す（履歴に残さない）
+const LOGIN_START = (() => {
+  const q = new URLSearchParams(location.search);
+  const back = q.has("state") && (q.has("code") || q.has("error"));
+  const want = q.get("login") === "try";
+  if (back || want) history.replaceState(null, "", location.pathname);
+  return { want, back: back ? { code: q.get("code") || "", state: q.get("state"), error: q.get("error") || "", iss: q.get("iss") } : null };
+})();
+// 合言葉もログインもまだの端末では、一覧の画面を一瞬も出さず、入り口の画面だけを出す
+if (!localStorage.getItem("discordLogin") && (!localStorage.getItem("memberDirectoryPass") || LOGIN_START.back || LOGIN_START.want)) document.documentElement.classList.add("locked");
 </script>
 
 <style>
@@ -711,6 +726,8 @@ html.locked .pass-gate { display: flex; min-height: 100vh; min-height: 100dvh; p
 .pass-submit:hover { filter: brightness(0.97); }
 .pass-submit:disabled { opacity: .65; cursor: default; }
 .pass-toggle:focus-visible, .pass-submit:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 12px; }
+.login-lead { margin-top: 28px; }
+.login-switch { margin-top: 18px; padding: 8px; font: inherit; font-size: 13px; color: var(--blue); background: none; border: none; cursor: pointer; }
 .pass-help { margin-top: 18px; font-size: 13px; color: var(--text-muted); }
 
 /* ============================================================
@@ -1036,6 +1053,14 @@ body.events-mode { height: auto !important; }
     <img src="images/qtan-icon.png" alt="">
     <h1>探究タウンアプリ</h1>
     <p class="pass-lead">探究タウンのメンバー専用ページです</p>
+    <!-- Discord ログイン（試し中。?login=try で開くか、合言葉の欄に「discord」と入れたときだけ出す） -->
+    <div id="loginBox" hidden>
+      <div class="login-lead pass-error" id="loginError" role="alert"></div>
+      <button type="button" class="pass-submit" id="loginSubmit">Discordでログイン</button>
+      <p class="pass-help">受け取るのは、IDや表示名などの基本情報だけです。<br>パスワードやメールアドレスは受け取りません</p>
+      <button type="button" class="login-switch" id="loginToPass">合言葉でひらく</button>
+    </div>
+    <div id="passBox">
     <label for="passInput">合言葉</label>
     <div class="pass-field">
       <input type="password" id="passInput" autocomplete="current-password" autocapitalize="off" placeholder="合言葉を入力" aria-describedby="passError">
@@ -1044,6 +1069,7 @@ body.events-mode { height: auto !important; }
     <div class="pass-error" id="passError" role="alert"></div>
     <button type="submit" class="pass-submit" id="passSubmit">ひらく</button>
     <p class="pass-help">合言葉は、探究タウンのDiscordで<br>お知らせしています</p>
+    </div>
   </form>
 </main>
 
@@ -1059,6 +1085,7 @@ body.events-mode { height: auto !important; }
       <div class="menu-list" id="menuList" hidden>
         <button type="button" class="menu-item" id="refreshBtn" onclick="toggleMenu(false);clearCacheAndReload()"><span aria-hidden="true">🔄</span>最新の情報に更新</button>
         <button type="button" class="menu-item" id="themeToggle" onclick="toggleMenu(false);toggleTheme()"><span aria-hidden="true">🌙</span>ダークモード</button>
+        <button type="button" class="menu-item" id="logoutBtn" onclick="logout()" hidden><span aria-hidden="true">🚪</span>ログアウト</button>
         <hr class="menu-sep">
         <!-- 運営用のページ。ここからは開くだけ。合言葉（探究タウンアプリとは別）の確認は、開いた先と GAS が行う -->
         <a class="menu-item menu-staff" id="staffLink" href="staff.html"><span aria-hidden="true">🔒</span>運営用</a>
@@ -1334,6 +1361,149 @@ async function requestMembers(pass) {
   return askGas({ page: "members", pass });
 }
 
+// ---- Discord ログイン（試し中。決めごとは tankyutown/tankyutown の docs/decisions.md #65） ----
+// 端末に覚えるのは、窓口が出した証明だけ：session（30日。access を出し直すときに使う）と access（1時間。GAS に送る）
+const LOGIN_KEY = "discordLogin";
+const LOGIN_PENDING_KEY = "discordLoginPending"; // ログインの途中だけ使う控え（state と verifier）
+const LOGIN_PENDING_MS = 10 * 60 * 1000;
+const LOGIN_MESSAGES = {
+  cancelled: "ログインをやめました。もう一度試すときは、下のボタンを押してください。",
+  lost: "ログインを最後まで進められませんでした。この画面で、もう一度ログインしてください。",
+  login_failed: "ログインを最後まで進められませんでした。この画面で、もう一度ログインしてください。",
+  login_expired: "ログインの期限が切れました。もう一度ログインしてください。",
+  not_allowed: "このDiscordアカウントでは、いまは見られません。別のアカウントでログインしていないか確かめてください。それでも見られないときは、運営に声をかけてください。",
+  too_many_attempts: "ログインが続いたため、少し受け付けを止めています。10分ほどたってから、もう一度試してください。",
+  not_configured: "ログインは準備中です。もう少し待ってください。",
+  unavailable: "いまはDiscordに確かめられません。少し待ってから、もう一度試してください。",
+};
+
+function readLogin() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(LOGIN_KEY));
+    return kept && kept.session ? kept : null;
+  } catch (e) { return null; }
+}
+
+async function askLogin(params) {
+  const res = await fetch(LOGIN_API, { method: "POST", body: new URLSearchParams(params) });
+  return res.json();
+}
+
+function base64Url(bytes) {
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function setLoginBusy(text) {
+  const b = document.getElementById("loginSubmit");
+  b.disabled = !!text;
+  b.textContent = text || "Discordでログイン";
+}
+
+// ログインの画面を出す（メンバーのデータは、画面にも端末にも残さない）
+function showLoginGate(kind) {
+  localStorage.removeItem(MEMBER_CACHE_KEY);
+  document.documentElement.classList.add("locked");
+  document.getElementById("loginBox").hidden = false;
+  document.getElementById("passBox").hidden = true;
+  document.getElementById("loginError").textContent = kind ? LOGIN_MESSAGES[kind] || LOGIN_MESSAGES.unavailable : "";
+  setLoginBusy("");
+}
+
+// 「Discordでログイン」を押したとき。使い捨ての文字を控えて、Discord の確認画面へ移る
+async function startLogin() {
+  setLoginBusy("Discordを開いています…");
+  try {
+    const conf = await askLogin({ action: "config" });
+    if (!conf.clientId) { showLoginGate(conf.error); return; }
+    const state = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+    const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+    const challenge = base64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+    localStorage.setItem(LOGIN_PENDING_KEY, JSON.stringify({ state, verifier, until: Date.now() + LOGIN_PENDING_MS }));
+    location.assign("https://discord.com/oauth2/authorize?" + new URLSearchParams({
+      response_type: "code", client_id: conf.clientId, scope: "identify", redirect_uri: LOGIN_REDIRECT_URI,
+      state, code_challenge: challenge, code_challenge_method: "S256",
+    }));
+  } catch (e) {
+    showLoginGate("unavailable");
+  }
+}
+
+// Discord から戻ってきたとき。控えと合うか確かめて、窓口で証明と引き換える。ログインできたら true
+async function finishLogin(back) {
+  let pending = null;
+  try { pending = JSON.parse(localStorage.getItem(LOGIN_PENDING_KEY)); } catch (e) { /* 壊れていれば、控えが無いのと同じ */ }
+  localStorage.removeItem(LOGIN_PENDING_KEY); // 1回しか使わない
+  const known = pending && pending.state === back.state && pending.until > Date.now();
+  if (!known || (back.iss && back.iss !== "https://discord.com")) { showLoginGate("lost"); return false; }
+  if (back.error || !back.code) { showLoginGate(back.error === "access_denied" ? "cancelled" : "login_failed"); return false; }
+  showLoginGate("");
+  setLoginBusy("ログインしています…");
+  let got;
+  try {
+    got = await askLogin({ action: "login", code: back.code, verifier: pending.verifier });
+  } catch (e) {
+    got = { error: "unavailable" };
+  }
+  if (!got.session || !got.access) { showLoginGate(got.error || "unavailable"); return false; }
+  localStorage.removeItem(PASS_STORAGE_KEY); // ここからは合言葉を使わないので、端末に残さない
+  localStorage.setItem(LOGIN_KEY, JSON.stringify(got));
+  document.documentElement.classList.remove("locked");
+  return true;
+}
+
+// 1時間の証明を返す。切れそう（または renew=true）なら、窓口で出し直す。だめなら { error }、つながらなければ例外
+let loginRenewing = null; // 同時に何回も出し直さない
+async function loginAccess(renew) {
+  const kept = readLogin();
+  if (!kept || kept.sessionUntil <= Date.now() / 1000) return { error: "login_expired" };
+  if (!renew && kept.accessUntil > Date.now() / 1000 + 60) return kept;
+  loginRenewing = loginRenewing || askLogin({ action: "renew", session: kept.session }).finally(() => { loginRenewing = null; });
+  const got = await loginRenewing;
+  if (got.access) {
+    const now = readLogin();
+    if (!now || now.session !== kept.session) return { error: "login_expired" }; // 待っているあいだにログアウトした
+    const next = { ...now, access: got.access, accessUntil: got.accessUntil };
+    localStorage.setItem(LOGIN_KEY, JSON.stringify(next));
+    return next;
+  }
+  if (["login_expired", "not_allowed"].includes(got.error)) return { error: got.error };
+  throw new Error("login: " + got.error);
+}
+
+// メンバー用のデータを GAS に聞く。ログインしていれば証明を、していなければ合言葉を付ける
+async function askMember(params) {
+  if (!readLogin()) return askGas({ ...params, pass: localStorage.getItem(PASS_STORAGE_KEY) || "" });
+  for (const renew of [false, true]) {
+    const proof = await loginAccess(renew);
+    if (proof.error) return proof;
+    const data = await askGas({ ...params, login: proof.access });
+    if (!data || data.error !== "login_expired" || renew) return data;
+  }
+}
+function canAskMember() { return !!(readLogin() || localStorage.getItem(PASS_STORAGE_KEY)); }
+
+// 端末に残したログイン・合言葉・メンバーの情報を消す
+function forgetMember() {
+  [LOGIN_KEY, LOGIN_PENDING_KEY, PASS_STORAGE_KEY, MEMBER_CACHE_KEY, MAP_CACHE_KEY, OOO_SELF_KEY].forEach(k => localStorage.removeItem(k));
+}
+function logout() {
+  forgetMember();
+  sessionStorage.setItem("passGateMessage", "login:");
+  location.reload(); // 画面に出ているデータも消す
+}
+
+// 合言葉が変わった・ログインが切れた・見てよい人でなくなったとき。端末と画面のデータを消して、入り口からやり直す
+function lostAccess(err) {
+  if (!["wrong_passphrase", "login_expired", "not_allowed"].includes(err)) return false;
+  if (err === "wrong_passphrase") {
+    localStorage.removeItem(PASS_STORAGE_KEY);
+    localStorage.removeItem(MEMBER_CACHE_KEY);
+  } else forgetMember();
+  sessionStorage.setItem("passGateMessage", err === "wrong_passphrase" ? "changed" : "login:" + err);
+  location.reload();
+  return true;
+}
+
 function setPassError(kind) {
   document.getElementById("passError").textContent = kind ? PASS_MESSAGES[kind] : "";
   document.getElementById("passInput").setAttribute("aria-invalid", ["empty", "wrong_passphrase"].includes(kind) ? "true" : "false");
@@ -1348,6 +1518,8 @@ function setPassBusy(busy) {
 function showPassGate(kind) {
   localStorage.removeItem(MEMBER_CACHE_KEY);
   document.documentElement.classList.add("locked");
+  document.getElementById("loginBox").hidden = true;
+  document.getElementById("passBox").hidden = false;
   setPassBusy(false);
   setPassError(kind);
   document.getElementById("passInput").focus();
@@ -1360,6 +1532,8 @@ async function submitPass(ev) {
   const input = document.getElementById("passInput");
   const pass = input.value.trim();
   if (!pass) { setPassError("empty"); input.focus(); return; }
+  // 試し用の入り口。ホーム画面に追加したアプリでは ?login=try を付けて開けないため（合言葉は8文字以上なので、重ならない）
+  if (pass.toLowerCase() === "discord") { input.value = ""; showLoginGate(""); return; }
   setPassError("");
   setPassBusy(true);
   let rows;
@@ -1384,6 +1558,10 @@ async function submitPass(ev) {
   processMemberRows(rows);
 }
 document.getElementById("passForm").onsubmit = submitPass;
+document.getElementById("loginSubmit").onclick = startLogin;
+document.getElementById("loginToPass").onclick = () => showPassGate("");
+// Discord の画面から「戻る」で戻ったとき、押せないままのボタンを元に戻す
+window.addEventListener("pageshow", e => { if (e.persisted) setLoginBusy(""); });
 document.getElementById("passToggle").onclick = () => {
   const input = document.getElementById("passInput");
   const show = input.type === "password";
@@ -1395,11 +1573,13 @@ document.getElementById("passToggle").onclick = () => {
 };
 
 async function fetchData() {
-  const pass = localStorage.getItem(PASS_STORAGE_KEY);
-  if (!pass) {
+  const login = readLogin();
+  document.getElementById("logoutBtn").hidden = !login;
+  if (login && login.sessionUntil <= Date.now() / 1000) { lostAccess("login_expired"); return; } // 期限切れ。覚えている一覧も見せない
+  if (!canAskMember()) {
     const msg = sessionStorage.getItem("passGateMessage") || "";
     sessionStorage.removeItem("passGateMessage");
-    showPassGate(msg);
+    if (msg.startsWith("login:")) showLoginGate(msg.slice(6)); else showPassGate(msg);
     return;
   }
 
@@ -1413,7 +1593,7 @@ async function fetchData() {
 
   // ② 裏側で最新データを取得し、表示とキャッシュを更新する
   try {
-    const rows = await requestMembers(pass);
+    const rows = await askMember({ page: "members" });
     if (!Array.isArray(rows)) {
       // 合言葉が違う（変わった）・GAS側の設定がまだ、など
       const err = rows && rows.error;
@@ -1425,12 +1605,7 @@ async function fetchData() {
         return;
       }
       localStorage.removeItem(MEMBER_CACHE_KEY);
-      if (err === "wrong_passphrase") {
-        // 前に表示したデータを画面から消すため、読み込み直して合言葉の画面を出す
-        localStorage.removeItem(PASS_STORAGE_KEY);
-        sessionStorage.setItem("passGateMessage", "changed");
-        location.reload();
-      } else {
+      if (!lostAccess(err)) {
         processMemberRows([]);
         document.getElementById("cardGrid").innerHTML = '<div class="state-msg">いまは表示できません（設定の準備中です）。時間をおいて開き直してください。</div>';
         setHeaderCount("members", "準備中");
@@ -2357,7 +2532,9 @@ function openOneOnOne(m) {
   panel.appendChild(oooEl("div", { className: "ooo-note" },
     "1on1のお誘いは、DM ではなく、ここから相手のメンバールームに送るのがおすすめです（トラブルを防ぐため）。"));
 
-  panel.appendChild(oooEl("label", { htmlFor: "oooSelf" }, "あなたの探究ネーム"));
+  // Discord ログインなら、申し込む人は GAS がログインした本人に決める（えらばせない・送らない）
+  const byLogin = !!readLogin();
+  if (!byLogin) panel.appendChild(oooEl("label", { htmlFor: "oooSelf" }, "あなたの探究ネーム"));
   const sel = oooEl("select", { id: "oooSelf" });
   sel.appendChild(oooEl("option", { value: "" }, "えらんでください"));
   const saved = localStorage.getItem(OOO_SELF_KEY) || "";
@@ -2369,7 +2546,7 @@ function openOneOnOne(m) {
       if (String(x.memberNo) === saved) o.selected = true;
       sel.appendChild(o);
     });
-  panel.appendChild(sel);
+  if (!byLogin) panel.appendChild(sel);
 
   panel.appendChild(oooEl("label", { htmlFor: "oooReason" }, "話してみたい理由（なくてもよい・200字まで）"));
   const reason = oooEl("textarea", { id: "oooReason", rows: 2, maxLength: 200,
@@ -2391,14 +2568,15 @@ function openOneOnOne(m) {
   panel.appendChild(out);
 
   go.onclick = async () => {
-    if (!sel.value) { out.replaceChildren(oooEl("div", { className: "ooo-warn" }, "あなたの探究ネームをえらんでください")); return; }
-    localStorage.setItem(OOO_SELF_KEY, sel.value);
+    if (!byLogin && !sel.value) { out.replaceChildren(oooEl("div", { className: "ooo-warn" }, "あなたの探究ネームをえらんでください")); return; }
+    const self = byLogin ? "" : sel.value;
+    if (self) localStorage.setItem(OOO_SELF_KEY, self);
     go.disabled = true;
     out.replaceChildren(oooEl("div", { className: "ooo-note" }, "つくっています…（30秒ほどかかることがあります）"));
-    const r = await oooCall({ action: "draft", target: m.memberNo, self: sel.value, reason: reason.value.trim(), tone: tone.value });
+    const r = await oooCall({ action: "draft", target: m.memberNo, self, reason: reason.value.trim(), tone: tone.value });
     go.disabled = false;
     if (oooTarget !== m) return;   // 待っているあいだに別の人を開いた
-    renderOneOnOneResult(out, m, r, sel.value, reason.value.trim());
+    renderOneOnOneResult(out, m, r, self, reason.value.trim());
   };
   panel.classList.add("show");
 }
@@ -2412,9 +2590,10 @@ function roomTitleOf(m) {
 }
 
 async function oooCall(params) {
-  const pass = localStorage.getItem(PASS_STORAGE_KEY) || "";
   try {
-    return await askGas(Object.assign({ page: "oneonone", pass }, params));
+    const r = await askMember({ page: "oneonone", ...params });
+    if (r.error !== "wrong_passphrase") lostAccess(r.error); // 合言葉が変わったときは、書きかけを消さずに知らせる
+    return r;
   } catch (e) {
     return { error: "network" };
   }
@@ -2425,6 +2604,8 @@ const OOO_ERRORS = {
   not_configured: "いまは準備中です。もう少し待ってね。",
   limit: "今日はたくさん使われたので、ここまでです。明日また使ってください。",
   not_found: "この人には、いまは使えません。",
+  bad_request: "お誘いを作れませんでした。自分自身をえらんでいないか、理由が長すぎないか確かめてください。",
+  no_member: "あなたの行が探究者DBに見つからないため、いまは使えません。運営に声をかけてください。",
   wrong_passphrase: "合言葉が変わったようです。ページを開き直してください。",
   too_many_attempts: PASS_MESSAGES.too_many_attempts,
 };
@@ -2645,25 +2826,18 @@ function openSection(name) {
 async function loadEvents() {
   const view = document.getElementById("viewEvents");
   const say = text => { view.replaceChildren(evEl("div", "state-msg", text)); };
-  const pass = localStorage.getItem(PASS_STORAGE_KEY);
-  if (!pass) return; // 合言葉の画面が出ている
+  if (!canAskMember()) return; // 入り口の画面が出ている
   say("イベントを読み込んでいます…");
   setHeaderCount("events", "読み込み中…");
   let data;
   try {
-    data = await askGas({ page: "events", pass });
+    data = await askMember({ page: "events" });
   } catch (e) {
     setHeaderCount("events", "");
     say("読み込めませんでした。通信の状態を確かめて、右上のメニューの「最新の情報に更新」を押してください。");
     return;
   }
-  if (data.error === "wrong_passphrase") { // 合言葉が変わった。fetchData と同じく、合言葉の画面からやり直す
-    localStorage.removeItem(PASS_STORAGE_KEY);
-    localStorage.removeItem(MEMBER_CACHE_KEY);
-    sessionStorage.setItem("passGateMessage", "changed");
-    location.reload();
-    return;
-  }
+  if (lostAccess(data.error)) return;
   if (data.error === "too_many_attempts") {
     setHeaderCount("events", "休止中");
     say(PASS_MESSAGES.too_many_attempts);
@@ -2846,25 +3020,18 @@ function todayJst() {
 async function loadCalendar() {
   const view = document.getElementById("viewCalendar");
   const say = text => { view.replaceChildren(evEl("div", "state-msg", text)); };
-  const pass = localStorage.getItem(PASS_STORAGE_KEY);
-  if (!pass) return; // 合言葉の画面が出ている
+  if (!canAskMember()) return; // 入り口の画面が出ている
   say("カレンダーを読み込んでいます…");
   setHeaderCount("events", "読み込み中…");
   let data;
   try {
-    data = await askGas({ page: "calendar", pass });
+    data = await askMember({ page: "calendar" });
   } catch (e) {
     setHeaderCount("events", "");
     say("読み込めませんでした。通信の状態を確かめて、右上のメニューの「最新の情報に更新」を押してください。");
     return;
   }
-  if (data.error === "wrong_passphrase") { // 合言葉が変わった。fetchData と同じく、合言葉の画面からやり直す
-    localStorage.removeItem(PASS_STORAGE_KEY);
-    localStorage.removeItem(MEMBER_CACHE_KEY);
-    sessionStorage.setItem("passGateMessage", "changed");
-    location.reload();
-    return;
-  }
+  if (lostAccess(data.error)) return;
   if (data.error === "too_many_attempts") {
     setHeaderCount("events", "休止中");
     say(PASS_MESSAGES.too_many_attempts);
@@ -3481,7 +3648,14 @@ function toggleTheme() {
   else setSort("joined", "desc");
 })();
 
-fetchData();
+// 起動。Discord から戻ってきたときは、先にログインを終わらせる（もうログインしている端末では、そのまま開く）
+(async function start() {
+  if (!readLogin()) {
+    if (LOGIN_START.back && !(await finishLogin(LOGIN_START.back))) return;
+    if (LOGIN_START.want) { showLoginGate(""); return; }
+  }
+  fetchData();
+})();
 </script>
 </body>
 </html>

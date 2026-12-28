@@ -87,7 +87,22 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
 
 // 合言葉の画面：合ったときだけ端末に覚えて、一覧を出す
 (async () => {
-  assert.ok(/if \(!localStorage\.getItem\("memberDirectoryPass"\)\) document\.documentElement\.classList\.add\("locked"\)/.test(html));
+  // 合言葉もログインもまだなら、入り口の画面だけを出す。Discord から戻ってきた code は、すぐ URL から消す
+  {
+    const code = html.slice(html.indexOf('const LOGIN_START = '), html.indexOf('</script>', html.indexOf('const LOGIN_START = ')));
+    const open = (search, saved = {}) => {
+      const log = { locked: false, url: null };
+      const start = new Function('location', 'history', 'localStorage', 'document', code + '; return LOGIN_START;')(
+        { search, pathname: '/app/' }, { replaceState: (a, b, url) => { log.url = url; } }, { getItem: (k) => saved[k] || null },
+        { documentElement: { classList: { add: (c) => { log.locked = c === 'locked'; } } } });
+      return { ...log, start };
+    };
+    const pass = { memberDirectoryPass: 'x' }, login = { discordLogin: '{}' };
+    assert.deepStrictEqual([open('').locked, open('', pass).locked, open('', login).locked, open('?login=try', pass).locked], [true, false, false, true]);
+    const back = open('?code=c&state=s&iss=https%3A%2F%2Fdiscord.com', pass);
+    assert.deepStrictEqual([back.locked, back.url, back.start.back], [true, '/app/', { code: 'c', state: 's', error: '', iss: 'https://discord.com' }]);
+    assert.deepStrictEqual([open('?x=1').url, open('?x=1').start.back], [null, null]);
+  }
   const code = html.slice(html.indexOf('const PASS_MESSAGES = {'), html.indexOf('document.getElementById("passForm").onsubmit'));
   const run = async (answer, typed) => {
     const saved = {}, byId = {}, log = { unlocked: false, shown: null };
@@ -118,6 +133,86 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     assert.ok(!ng.busy);
   }
   console.log('index.html: passphrase screen OK');
+
+  // Discord ログイン：窓口・GAS とのやり取りと、端末に残すもの
+  {
+    const code = html.slice(html.indexOf('const LOGIN_KEY = '), html.indexOf('function setPassError(kind)'))
+    const NOW = Date.now() / 1000;
+    const setup = (saved, answers) => {
+      const store = { ...saved }, session = {}, sent = [], byId = {}, log = { reloads: 0, went: '' };
+      const document = { getElementById: (id) => byId[id] || (byId[id] = {}), documentElement: { classList: { add() { log.locked = true; }, remove() { log.locked = false; } } } };
+      const localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } };
+      const fetch = async (url, opt) => {
+        const body = Object.fromEntries(opt.body);
+        sent.push({ url, ...body });
+        assert.ok(!opt.headers);   // ヘッダーを足すと GAS が答えられない
+        const a = answers(url, body);
+        if (a === 'down') throw new Error('down');
+        return { json: async () => a };
+      };
+      const api = new Function('document', 'localStorage', 'sessionStorage', 'fetch', 'location', 'LOGIN_API', 'LOGIN_REDIRECT_URI', 'PASS_STORAGE_KEY', 'MEMBER_CACHE_KEY', 'MAP_CACHE_KEY', 'OOO_SELF_KEY',
+        'const askGas = async (p) => (await fetch("gas", { body: new URLSearchParams(p) })).json();' + code + '; return { startLogin, finishLogin, askMember, lostAccess, logout };')(
+        document, localStorage, { setItem: (k, v) => { session[k] = v; } }, fetch,
+        { assign: (u) => { log.went = u; }, reload: () => { log.reloads++; } }, 'login', 'https://r/', 'pass', 'cache', 'map', 'self');
+      return { ...api, store, session, sent, byId, log };
+    };
+    const got = { session: 'S', sessionUntil: NOW + 9e5, access: 'A', accessUntil: NOW + 3600 };
+
+    // 押す → Discord へ（state と PKCE を付ける） → 戻る → 証明を覚え、合言葉と控えを消す
+    const t = setup({ pass: 'p' }, (u, b) => (b.action === 'config' ? { clientId: 'app' } : got));
+    await t.startLogin();
+    const went = new URL(t.log.went), q = Object.fromEntries(went.searchParams), kept = JSON.parse(t.store.discordLoginPending);
+    assert.deepStrictEqual([went.origin + went.pathname, q.scope, q.redirect_uri, q.code_challenge_method, q.state], ['https://discord.com/oauth2/authorize', 'identify', 'https://r/', 'S256', kept.state]);
+    assert.strictEqual(q.code_challenge, require('crypto').createHash('sha256').update(kept.verifier).digest('base64url'));
+    assert.ok(!t.log.went.includes(kept.verifier) && kept.verifier.length === 43);
+    assert.strictEqual(await t.finishLogin({ code: 'c', state: kept.state, error: '', iss: 'https://discord.com' }), true);
+    assert.deepStrictEqual([Object.keys(t.store), t.log.locked, t.sent[1].verifier], [['discordLogin'], false, kept.verifier]);
+
+    // state ちがい・控えなし（別のブラウザ）・時間切れ・発行元ちがい・やめた：窓口に聞かず、もう一度ログインを出す
+    const pend = (o) => ({ discordLoginPending: JSON.stringify({ state: 's', verifier: 'v', until: Date.now() + 1e5, ...o }) });
+    const back = { code: 'c', state: 's', error: '', iss: null };
+    for (const [saved, b, message] of [[pend(), { ...back, state: 'x' }, /もう一度/], [{}, back, /もう一度/], [pend({ until: 1 }), back, /もう一度/],
+      [pend(), { ...back, iss: 'https://evil.example' }, /もう一度/], [pend(), { ...back, code: '', error: 'access_denied' }, /やめました/]]) {
+      const x = setup(saved, () => got);
+      assert.strictEqual(await x.finishLogin(b), false);
+      assert.deepStrictEqual([x.sent, x.store, x.byId.loginBox.hidden, x.byId.loginSubmit.disabled], [[], {}, false, false]);
+      assert.ok(message.test(x.byId.loginError.textContent));
+    }
+    for (const [answer, message] of [[{ error: 'not_allowed' }, /見られません/], ['down', /確かめられません/]]) {
+      const x = setup(pend(), () => answer);
+      assert.strictEqual(await x.finishLogin(back), false);
+      assert.ok(message.test(x.byId.loginError.textContent) && !x.store.discordLogin);
+    }
+
+    // GAS には証明だけを送る（合言葉は送らない）。切れていたら1回だけ出し直す。同時に聞いても、出し直しは1回
+    const saved = (o) => ({ discordLogin: JSON.stringify({ ...got, ...o }) });
+    const a = setup({ ...saved(), pass: 'p' }, () => []);
+    await a.askMember({ page: 'members' });
+    assert.deepStrictEqual(a.sent, [{ url: 'gas', page: 'members', login: 'A' }]);
+    const b = setup(saved({ accessUntil: 1 }), (u) => (u === 'login' ? { access: 'B', accessUntil: NOW + 3600 } : []));
+    await Promise.all([b.askMember({ page: 'members' }), b.askMember({ page: 'events' })]);
+    assert.deepStrictEqual(b.sent.map((x) => x.action || x.login), ['renew', 'B', 'B']);
+    const c = setup(saved(), (u, p) => (u === 'login' ? { access: 'B', accessUntil: NOW + 3600 } : { error: 'login_expired' }));
+    assert.deepStrictEqual(await c.askMember({ page: 'members' }), { error: 'login_expired' });
+    assert.strictEqual(c.sent.length, 3);
+    const d = setup(saved({ accessUntil: 1 }), () => ({ error: 'unavailable' }));
+    await assert.rejects(d.askMember({ page: 'members' }));   // 確かめられないだけなら、ログインは消さない
+    assert.ok(d.store.discordLogin);
+    const p = setup({ pass: 'p' }, () => []);
+    await p.askMember({ page: 'members' });
+    assert.deepStrictEqual(p.sent, [{ url: 'gas', page: 'members', pass: 'p' }]);
+
+    // 見てよい人でなくなった・ログアウト：端末のデータを全部消して、開き直す
+    for (const run of [(x) => x.lostAccess('not_allowed'), (x) => x.lostAccess('login_expired'), (x) => x.logout()]) {
+      const x = setup({ ...saved(), cache: '[]', map: 'm', self: '1', pass: 'p', theme: 'dark' }, () => []);
+      run(x);
+      assert.deepStrictEqual([x.store, x.log.reloads], [{ theme: 'dark' }, 1]);
+    }
+    const w = setup({ cache: '[]', pass: 'p' }, () => []);
+    assert.ok(!w.lostAccess('too_many_attempts') && w.store.pass);
+    assert.ok(w.lostAccess('wrong_passphrase') && !w.store.cache);
+    console.log('index.html: discord login OK');
+  }
 
   // 運営用へは、リンクで開くだけ。メンバーの合言葉を渡したり、統計のデータを読んだりしない
   assert.ok(/<a [^>]*id="staffLink" href="staff\.html">/.test(html));

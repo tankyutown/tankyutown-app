@@ -9,6 +9,7 @@ Discordのツールのリポジトリ（tankyutown/tankyutown）の `CLAUDE.md` 
 - **メンバーには未成年もいる。** GAS からページに渡す列（`PUBLIC_COLUMNS`）を増やすときは、メンバーに見せてよい情報か確かめる。
 - **ページは一般公開。データは合言葉（`MEMBER_DIRECTORY_PASSPHRASE`）が合ったときだけ返す。** この確認を外したり、合言葉の前にデータやキャッシュを返したりしない。
 - データを渡す GAS は tankyutown/tankyutown の `gas/member_directory.gs`（このリポジトリには置かない）。
+- **ログインの証明・`code` を、URL・ログ・画面に出さない。** Discord ログイン（試し中）の窓口は tankyutown/tankyutown の `supabase/functions/app-login`。メンバー用のデータは `askMember` で聞く。
 - **合言葉を URL に付けない。** GAS へは POST（本文）で送る。合言葉のまちがいの制限（GAS の `answerWithGuard`）を通らない入り口を作らない。
 - この Apps Script のプロジェクトの `doGet`・`doPost` は GAS の `member_directory.gs` だけ。運営ツール（`page=group`）は tankyutown/tankyutown の `gas/town_tools.gs` に回す。
 - `index.html` の「🤝 1on1に誘う」は、GAS（tankyutown/tankyutown の `gas/one_on_one.gs`）と `page=oneonone` でやり取りする。返ってきた文は `textContent` で出す。
