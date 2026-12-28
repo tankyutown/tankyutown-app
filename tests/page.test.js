@@ -170,6 +170,50 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     console.log('index.html: events OK');
   }
 
+  // カレンダーの週間表示：月曜はじまり。月・年をまたいでも7日そろう。月⇔週を切り替えても、見ていた日のところが出る
+  {
+    const code = html.slice(html.indexOf('function shiftMonth('), html.indexOf('// 営業日の時間（その月で'));
+    const f = new Function('todayJst', 'localStorage', `let calView, calWeek, calMonth, calDay; const renderCalendar = () => {};${code}
+      return { mondayOf, weekDays, run(state, act) { ({ calView, calWeek, calMonth, calDay } = state); act({ moveCalendar, switchCalView }); return [calView, calWeek, calMonth, calDay]; } };`)(() => '2026-12-28', { setItem() {} });
+    assert.deepStrictEqual(['2026-12-28', '2027-01-03', '2027-01-04'].map(f.mondayOf), ['2026-12-28', '2026-12-28', '2027-01-04']);
+    assert.deepStrictEqual([f.weekDays('2026-12-28')[0], f.weekDays('2026-12-28')[6]], ['2026-12-28', '2027-01-03']);
+    const month = { calView: 'month', calWeek: '2026-12-28', calMonth: '2026-12', calDay: '2026-12-09' };
+    assert.strictEqual(f.run(month, a => a.switchCalView('week'))[1], '2026-12-07');
+    assert.strictEqual(f.run({ ...month, calMonth: '2027-01', calDay: '' }, a => a.switchCalView('week'))[1], '2026-12-28');
+    const week = { ...month, calView: 'week', calDay: '2026-12-28' };
+    assert.strictEqual(f.run(week, a => a.switchCalView('month'))[2], '2026-12');
+    assert.strictEqual(f.run({ ...week, calDay: '' }, a => a.switchCalView('month'))[2], '2026-12');   // 12月が4日、1月が3日
+    assert.deepStrictEqual(f.run(week, a => a.moveCalendar(1)), ['week', '2027-01-04', '2026-12', '']);
+    assert.deepStrictEqual(f.run({ ...week, calWeek: '2027-01-04' }, a => a.moveCalendar(-1)), ['week', '2026-12-28', '2026-12', '2026-12-28']);
+    console.log('index.html: calendar week OK');
+  }
+
+  // カレンダーの画像：入れる予定・折り返し・段の高さ
+  {
+    const cut = (a, b) => html.slice(html.indexOf(a), html.indexOf(b));
+    const code = cut('const CAL_STYLES = ', '// 前に見ていたほう') + cut('function startTime(', 'function moveCalendar(') + cut('// 営業日の時間（その月で', 'function renderCalendar(')
+      + cut('// 画像に入れる予定と見出し', 'function drawPoster(');
+    const make = (calView) => new Function('calEvents', 'calView', 'calMonth', 'calWeek', 'todayJst', code + '; return { posterData, posterWrap, posterHeights };')([
+      { when: '2026-12-28T13:00', end: '2026-12-28T18:00', title: '営業日', style: '営業日' },
+      { when: '2026-12-28T21:00', title: '限定', style: 'コミュニティ限定' }, { when: '2026-12-29', title: '不明', style: 'しらない' },
+      { when: '2027-01-03T20:00', title: '公開', style: 'オンライン' }], calView, '2026-12', '2026-12-28', () => '2026-12-28');
+    const w = make('week'), titles = d => d.events.map(ev => ev.title);
+    assert.deepStrictEqual([w.posterData(true).title, w.posterData(true).days.length, titles(w.posterData(true))], ['12/28〜1/3', 7, ['営業日', '限定', '不明', '公開']]);
+    // 「コミュニティ限定の予定も入れる」を外したら、コミュニティ限定（色が決まっていないものも）は入れない
+    assert.deepStrictEqual(titles(w.posterData(false)), ['営業日', '公開']);
+    const m = make('month').posterData(true);
+    assert.deepStrictEqual([m.title, m.year, m.days.length, m.days[0].dow, m.hours, titles(m).includes('公開')], ['12月', '2026', 31, 1, '13:00〜18:00', false]);
+    const wrap = (t, width, max) => w.posterWrap(t, width, x => [...x].length, max);
+    assert.deepStrictEqual(wrap('もくもく作業会', 4, 3), { lines: ['もくもく', '作業会'], cut: false });
+    assert.deepStrictEqual(wrap('探究会 vol.12', 7, 3).lines, ['探究会', 'vol.12']);
+    assert.deepStrictEqual(wrap('交流会！', 3, 3).lines, ['交流', '会！']);
+    assert.ok(wrap('講演「好き」', 3, 9).lines.every(l => !/「$/.test(l) && !/^」/.test(l)));
+    assert.deepStrictEqual(wrap('あいうえおかきくけこ', 3, 2), { lines: ['あいう', 'えお…'], cut: true });
+    assert.deepStrictEqual(w.posterHeights([10, 10, 50], 90), [20, 20, 50]);
+    assert.deepStrictEqual(w.posterHeights([100, 300], 200), [50, 150]);
+    console.log('index.html: calendar image OK');
+  }
+
   // 運営用の合言葉の画面には、何のページか書かない（統計の見出しは、合言葉が合うまで隠しておく）
   const stats = fs.readFileSync(__dirname + '/../staff.html', 'utf8');
   assert.ok(stats.includes('<title>運営用</title>'));

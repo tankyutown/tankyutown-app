@@ -911,6 +911,7 @@ body.events-mode { height: auto !important; }
 .cal-nav { display: flex; justify-content: flex-end; gap: 6px; }
 .cal-nav-btn, .cal-today-btn { min-width: 40px; height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
   color: var(--text); font: 700 15px var(--font-main); cursor: pointer; box-shadow: 0 4px 14px rgba(119,91,38,.08); }
+.cal-today-btn { white-space: nowrap; }
 .cal-nav-btn { font-size: 22px; line-height: 1; padding: 0; }
 .cal-nav-btn:disabled, .cal-today-btn:disabled { opacity: .4; cursor: default; }
 .cal-nav-btn:focus-visible, .cal-today-btn:focus-visible, .cal-cell:focus-visible, .cal-ev:focus-visible, .cal-day-ev:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
@@ -957,6 +958,45 @@ body.events-mode { height: auto !important; }
 .cal-badge { font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 999px; border: 2px solid var(--c); color: var(--c); }
 .cal-badge.cal-open { background: var(--yellow); color: var(--on-yellow); }
 .cal-badge-plain { border: 1px solid var(--border); color: var(--text-muted); }
+/* 月／週の切り替えと、「画像にする」 */
+.cal-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; }
+.cal-views .tab-btn { height: 36px; min-width: 56px; justify-content: center; font-size: 13px; }
+.cal-image-btn { height: 40px; padding: 0 16px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text);
+  font: 700 13px var(--font-main); cursor: pointer; box-shadow: 0 4px 14px rgba(119,91,38,.08); white-space: nowrap; }
+.cal-image-btn:hover { border-color: var(--yellow); }
+.cal-image-btn:focus-visible, .cal-views .tab-btn:focus-visible, .cal-img-btns button:focus-visible, .cal-img-shapes button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+/* 週間表示：1日を1段にして、左に日付、右にその日の予定 */
+.cal-range { display: flex; align-items: baseline; gap: 6px; font: 900 32px/1 var(--font-display); color: var(--text); letter-spacing: -0.02em; white-space: nowrap; }
+.cal-range small { font-size: 18px; color: var(--text-muted); }
+.cal-week { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.cal-week-day { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 12px; padding: 12px 14px 12px 10px; border-top: 1px solid var(--border); }
+.cal-week-day:first-child { border-top: 0; }
+.cal-week-day.today { background: var(--accent-light); }
+.cal-week-date { --dot: var(--yellow); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.cal-week-date.sat { --dot: var(--blue); }
+.cal-week-date.sun { --dot: var(--cal-red); }
+.cal-week-num { font: 900 24px/1.1 var(--font-display); color: var(--text); }
+.cal-week-date.sat .cal-week-num { color: var(--blue); }
+.cal-week-date.sun .cal-week-num { color: var(--cal-red); }
+.cal-week-dow { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--dot); color: var(--on-yellow); font-size: 12px; font-weight: 700; }
+.cal-week-date.sat .cal-week-dow, .cal-week-date.sun .cal-week-dow { color: #fff; }
+.cal-week-items { display: flex; flex-direction: column; justify-content: center; gap: 8px; min-width: 0; }
+.cal-week-items .cal-day-ev, .cal-week-items .cal-day-note { margin: 0; }
+.cal-week-items .cal-day-ev { box-shadow: none; }
+.cal-week-none { font-size: 13px; color: var(--text-muted); }
+/* 画像にする画面 */
+.cal-img-shapes { display: flex; margin: 14px 0 10px; }
+.cal-img-shapes .tab-btn { flex: 1; height: 38px; justify-content: center; padding: 0 4px; }
+.cal-img-check { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; cursor: pointer; }
+.cal-img-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.cal-img-preview { display: grid; place-items: center; min-height: 180px; margin: 8px 0 12px; }
+.cal-img-preview img { display: block; max-width: 100%; max-height: 42vh; border-radius: 14px; border: 1px solid var(--border); }
+.cal-img-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cal-img-btns button { min-height: 46px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font: 700 14px var(--font-main); cursor: pointer; }
+.cal-img-btns .main { border-color: transparent; background: var(--yellow); color: var(--on-yellow); }
+.cal-img-btns button:disabled { opacity: .5; cursor: default; }
+.cal-img-msg { min-height: 1.6em; margin-top: 10px; font-size: 13px; line-height: 1.6; text-align: center; }
+.cal-img-note { font-size: 12px; line-height: 1.7; color: var(--text-muted); }
 @media (max-width: 600px) {
   .cal-month { font-size: 44px; }
   .cal-head { grid-template-columns: auto 1fr; }
@@ -972,7 +1012,14 @@ body.events-mode { height: auto !important; }
   .cal-ev-title::before, .cal-ev-title::after { content: none; }
   .cal-ev-sub { display: none; }
   .cal-key { font-size: 11px; padding: 2px 10px; }
+  .cal-range { font-size: 26px; }
+  .cal-range small { font-size: 15px; }
+  .cal-week { border-radius: 18px; }
+  .cal-week-day { grid-template-columns: 44px minmax(0, 1fr); gap: 10px; padding: 10px 10px 10px 8px; }
+  .cal-week-items .cal-day-ev { grid-template-columns: minmax(0, 1fr); padding: 8px 12px; }
+  .cal-week-items .cal-day-time { grid-row: auto; }
 }
+@media (max-width: 350px) { .cal-range { font-size: 20px; } .cal-head { gap: 8px; } }
 @media (max-width: 600px) {
   .sections { width: calc(100% - 32px); margin-top: 12px; max-width: none; }
   .ev-view { padding: 16px 16px 40px; }
@@ -1107,6 +1154,27 @@ body.events-mode { height: auto !important; }
   <div class="popup ev-popup" id="evPopup" role="dialog" aria-modal="true" aria-labelledby="evTitle">
     <div class="popup-actions"><button class="popup-close" onclick="closeEvent()" aria-label="閉じる">×</button></div>
     <div id="evDetail"></div>
+  </div>
+</div>
+
+<!-- カレンダーを画像にする -->
+<div class="overlay" id="calImgOverlay" onclick="if (event.target === this) closeCalImage()">
+  <div class="popup" id="calImgPopup" role="dialog" aria-modal="true" aria-labelledby="calImgTitle">
+    <div class="popup-actions"><button class="popup-close" onclick="closeCalImage()" aria-label="閉じる">×</button></div>
+    <div class="popup-name" id="calImgTitle"></div>
+    <div class="tab-bar cal-img-shapes" id="calImgShapes" role="group" aria-label="画像の形">
+      <button class="tab-btn" type="button" data-shape="sq">正方形</button>
+      <button class="tab-btn" type="button" data-shape="tall">縦長 4:5</button>
+      <button class="tab-btn" type="button" data-shape="wide">横長 16:9</button>
+    </div>
+    <label class="cal-img-check"><input type="checkbox" id="calImgCommunity" checked>コミュニティ限定の予定も入れる</label>
+    <div class="cal-img-preview"><img id="calImgPreview" alt="" hidden></div>
+    <div class="cal-img-btns">
+      <button type="button" class="main" id="calImgCopy">📋 コピー</button>
+      <button type="button" id="calImgSave">⬇️ 保存</button>
+    </div>
+    <div class="cal-img-msg" id="calImgMsg" role="status"></div>
+    <p class="cal-img-note">正方形・縦長はインスタ用、横長はスライド用です。告知前の予定も入るので、外に出す前に中身を確かめてください。</p>
   </div>
 </div>
 
@@ -2492,6 +2560,7 @@ window.addEventListener("popstate", () => {
   if (!st.qr) document.getElementById("showView").classList.remove("show");
   if (!st.popup) document.getElementById("overlay").classList.remove("show");
   if (!st.evItem) document.getElementById("evOverlay").classList.remove("show");
+  if (!st.calImage) document.getElementById("calImgOverlay").classList.remove("show");
   if (currentSection === "events" && (st.evKind || "") !== shownKind) showEventKind(st.evKind || "");
 });
 // ---- スマホ：詳細を下にフリックして閉じる ----
@@ -2537,6 +2606,7 @@ function setUpPopupSwipe(popup, close) {
 }
 setUpPopupSwipe(document.getElementById("popup"), closePopup);
 setUpPopupSwipe(document.getElementById("evPopup"), closeEvent);
+setUpPopupSwipe(document.getElementById("calImgPopup"), closeCalImage);
 
 // ============================================================
 // イベント一覧：種類のカード → 過去の回の一覧 → 1回分の詳細
@@ -2737,13 +2807,15 @@ function closeEvent() {
 }
 
 // ============================================================
-// カレンダー：月ごとのマス目に、Notion の予定を並べる（探究横丁の営業日・休業日も）
+// カレンダー：月ごとのマス目か、1週間の一覧に、Notion の予定を並べる（探究横丁の営業日・休業日も）
 // データは GAS（tankyutown/Tankyutown の gas/member_directory.gs の page=calendar）から受け取る。端末には保存しない
 // 色分け（style）：コミュニティ限定・オンライン・リアル・営業日・休業日（シート「カレンダーの色分け」で運営が決める）
 // ============================================================
 let evMode = localStorage.getItem("evMode") === "kinds" ? "kinds" : "calendar";
 let calEvents = null;   // 受け取った予定。まだなら null
 let calMonth = "";      // 表示している月 "2026-12"
+let calView = localStorage.getItem("calView") === "week" ? "week" : "month"; // 月／週
+let calWeek = "";       // 週間表示で見ている週の月曜日 "2026-12-28"
 let calDay = "";        // えらんだ日 "2026-12-09"（スマホでは、その日の予定を下に出す）
 const CAL_STYLES = { "コミュニティ限定": "cal-community", "オンライン": "cal-online", "リアル": "cal-real", "営業日": "cal-open", "休業日": "cal-closed" };
 function calStyleClass(style) { return CAL_STYLES[style] || "cal-community"; }
@@ -2806,6 +2878,7 @@ async function loadCalendar() {
   calEvents = data.events.filter(ev => /^\d{4}-\d{2}-\d{2}/.test(ev.when || ""));
   if (!calMonth) calMonth = todayJst().slice(0, 7);
   if (!calDay) calDay = todayJst();
+  if (!calWeek) calWeek = mondayOf(todayJst());
   if (evMode === "calendar" && currentSection === "events") renderCalendar();
 }
 // 「2026-12-20T21:00」→「21:00」。時刻が無ければ ""
@@ -2821,10 +2894,33 @@ function shiftMonth(ym, n) {
   const d = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1));
   return d.toISOString().slice(0, 7);
 }
+function shiftDay(day, n) {
+  return new Date(Date.parse(day + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+}
+function mondayOf(day) { return shiftDay(day, -((new Date(day + "T00:00:00Z").getUTCDay() + 6) % 7)); }
+function weekDays(monday) { return [0, 1, 2, 3, 4, 5, 6].map(i => shiftDay(monday, i)); }
+function isShopDay(ev) { return ev.style === "営業日" || ev.style === "休業日"; } // 探究横丁の営業日・休業日（イベントではない）
 function moveCalendar(n) {
-  calMonth = shiftMonth(calMonth, n);
   const today = todayJst();
-  calDay = today.startsWith(calMonth) ? today : "";
+  if (calView === "week") {
+    calWeek = shiftDay(calWeek, 7 * n);
+    calDay = mondayOf(today) === calWeek ? today : "";
+  } else {
+    calMonth = shiftMonth(calMonth, n);
+    calDay = today.startsWith(calMonth) ? today : "";
+  }
+  renderCalendar();
+}
+// 月／週を切り替える。見ていたところ（えらんだ日があれば、その日）が、切り替えたあとも見えるようにする
+function switchCalView(view) {
+  if (view === calView) return;
+  if (view === "week") calWeek = mondayOf(calDay.startsWith(calMonth) ? calDay : calMonth + "-01");
+  else {
+    if (!weekDays(calWeek).includes(calDay)) calDay = "";
+    calMonth = (calDay || shiftDay(calWeek, 3)).slice(0, 7); // 月をまたぐ週は、日数の多いほうの月
+  }
+  calView = view;
+  localStorage.setItem("calView", view);
   renderCalendar();
 }
 // 営業日の時間（その月でいちばん多い「13:00〜18:00」）
@@ -2834,19 +2930,42 @@ function openHours(list) {
   return Object.keys(count).sort((a, b) => count[b] - count[a])[0] || "";
 }
 function renderCalendar() {
-  const view = document.getElementById("viewCalendar");
-  const [y, m] = calMonth.split("-").map(Number);
-  const inMonth = calEvents.filter(ev => ev.when.startsWith(calMonth));
+  const week = calView === "week", today = todayJst();
+  const days = weekDays(calWeek);
+  const shown = calEvents.filter(ev => (week ? days.includes(ev.when.slice(0, 10)) : ev.when.startsWith(calMonth)));
   const byDay = {};
-  inMonth.forEach(ev => { (byDay[ev.when.slice(0, 10)] = byDay[ev.when.slice(0, 10)] || []).push(ev); });
-  const events = inMonth.filter(ev => ev.style !== "営業日" && ev.style !== "休業日");
-  setHeaderCount("events", `${m}月 ${events.length}件`);
-  const { min, max } = calMonthsWithData();
+  shown.forEach(ev => { (byDay[ev.when.slice(0, 10)] = byDay[ev.when.slice(0, 10)] || []).push(ev); });
+  const count = shown.filter(ev => !isShopDay(ev)).length;
+  setHeaderCount("events", `${week ? "1週間" : +calMonth.slice(5) + "月"} ${count}件`);
 
-  // 見出し：月・年・前後の月・凡例
+  // 月／週の切り替えと、「画像にする」
+  const bar = evEl("div", "cal-bar"), views = evEl("div", "tab-bar cal-views");
+  views.setAttribute("role", "group");
+  views.setAttribute("aria-label", "カレンダーの期間");
+  [["month", "月"], ["week", "週"]].forEach(([view, text]) => {
+    const b = evEl("button", "tab-btn" + (view === calView ? " active" : ""), text);
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(view === calView));
+    b.onclick = () => switchCalView(view);
+    views.append(b);
+  });
+  const image = evEl("button", "cal-image-btn", "🖼️ 画像にする");
+  image.type = "button";
+  image.onclick = openCalImage;
+  bar.append(views, image);
+
+  // 見出し：期間・前後の移動・凡例
+  const { min, max } = calMonthsWithData();
   const head = evEl("div", "cal-head");
-  const title = evEl("div", "cal-title");
-  title.append(evEl("span", "cal-month", String(m)), evEl("span", "cal-year", String(y)));
+  let title;
+  if (week) {
+    title = evEl("div", "cal-range");
+    const md = day => `${+day.slice(5, 7)}/${+day.slice(8)}`;
+    title.append(evEl("span", "", md(days[0])), evEl("small", "", "〜"), evEl("span", "", md(days[6])));
+  } else {
+    title = evEl("div", "cal-title");
+    title.append(evEl("span", "cal-month", String(+calMonth.slice(5))), evEl("span", "cal-year", calMonth.slice(0, 4)));
+  }
   const nav = evEl("div", "cal-nav");
   const navBtn = (text, label, n, disabled) => {
     const b = evEl("button", "cal-nav-btn", text);
@@ -2856,20 +2975,45 @@ function renderCalendar() {
     b.onclick = () => moveCalendar(n);
     return b;
   };
-  nav.append(navBtn("‹", "前の月", -1, calMonth <= min));
-  const todayBtn = evEl("button", "cal-today-btn", "今月");
+  const unit = week ? "週" : "月";
+  const todayBtn = evEl("button", "cal-today-btn", week ? "今週" : "今月");
   todayBtn.type = "button";
-  todayBtn.disabled = calMonth === todayJst().slice(0, 7);
-  todayBtn.onclick = () => { calMonth = todayJst().slice(0, 7); calDay = todayJst(); renderCalendar(); };
-  nav.append(todayBtn, navBtn("›", "次の月", 1, calMonth >= max));
+  todayBtn.disabled = week ? calWeek === mondayOf(today) : calMonth === today.slice(0, 7);
+  todayBtn.onclick = () => { calMonth = today.slice(0, 7); calWeek = mondayOf(today); calDay = today; renderCalendar(); };
+  nav.append(navBtn("‹", "前の" + unit, -1, week ? calWeek <= mondayOf(min + "-01") : calMonth <= min), todayBtn,
+    navBtn("›", "次の" + unit, 1, week ? days[6] >= shiftDay(shiftMonth(max, 1) + "-01", -1) : calMonth >= max));
   const legend = evEl("div", "cal-legend");
-  const hours = openHours(inMonth.filter(ev => ev.style === "営業日"));
+  const hours = openHours(shown.filter(ev => ev.style === "営業日"));
   legend.append(evEl("span", "cal-key cal-open", "営業日" + (hours ? "｜" + hours : "")));
   [["コミュニティ限定", "cal-community"], ["オンライン", "cal-online"], ["リアル", "cal-real"]]
     .forEach(([text, cls]) => legend.append(evEl("span", "cal-key cal-key-line " + cls, text)));
   head.append(title, nav, legend);
 
-  // マス目（月曜はじまり）
+  const view = document.getElementById("viewCalendar");
+  if (week) { view.replaceChildren(bar, head, weekList(days, byDay)); return; }
+  const panel = evEl("div", "cal-day");
+  panel.id = "calDay";
+  view.replaceChildren(bar, head, monthGrid(byDay), panel);
+  renderDayPanel();
+}
+// 週間表示：月曜から日曜までを、1日1段で並べる
+function weekList(days, byDay) {
+  const box = evEl("div", "cal-week"), today = todayJst();
+  days.forEach((day, i) => {
+    const row = evEl("div", "cal-week-day" + (day === today ? " today" : ""));
+    const date = evEl("div", "cal-week-date" + (i === 5 ? " sat" : i === 6 ? " sun" : ""));
+    date.append(evEl("span", "cal-week-num", String(+day.slice(8))), evEl("span", "cal-week-dow", "月火水木金土日"[i]));
+    const items = evEl("div", "cal-week-items"), list = byDay[day] || [];
+    items.append(...dayItems(list));
+    if (!list.length) items.append(evEl("p", "cal-week-none", "予定なし"));
+    row.append(date, items);
+    box.append(row);
+  });
+  return box;
+}
+// 月間表示のマス目（月曜はじまり）
+function monthGrid(byDay) {
+  const [y, m] = calMonth.split("-").map(Number);
   const grid = evEl("div", "cal-grid");
   "月火水木金土日".split("").forEach((d, i) => grid.append(evEl("div", "cal-dow" + (i === 5 ? " sat" : i === 6 ? " sun" : ""), d)));
   const first = new Date(Date.UTC(y, m - 1, 1));
@@ -2893,7 +3037,7 @@ function renderCalendar() {
     if (open) top.append(evEl("span", "cal-day-badge cal-open", "営業日"));
     else if (closed) top.append(evEl("span", "cal-day-badge cal-closed", "休業日"));
     cell.append(top);
-    list.filter(ev => ev.style !== "営業日" && ev.style !== "休業日").forEach(ev => {
+    list.filter(ev => !isShopDay(ev)).forEach(ev => {
       const chip = evEl("button", "cal-ev " + calStyleClass(ev.style));
       chip.type = "button";
       chip.title = ev.title;
@@ -2907,11 +3051,7 @@ function renderCalendar() {
   }
   const tail = (7 - (lead + days) % 7) % 7;
   for (let i = 0; i < tail; i++) grid.append(evEl("div", "cal-cell cal-blank"));
-
-  const panel = evEl("div", "cal-day");
-  panel.id = "calDay";
-  view.replaceChildren(head, grid, panel);
-  renderDayPanel();
+  return grid;
 }
 function pickDay(key) {
   calDay = key;
@@ -2932,28 +3072,344 @@ function renderDayPanel() {
   if (!panel) return;
   if (!calDay || !calDay.startsWith(calMonth)) { panel.replaceChildren(evEl("p", "cal-day-hint", "日付を押すと、その日の予定がここに出ます")); return; }
   const list = calEvents.filter(ev => ev.when.startsWith(calDay));
-  const head = evEl("h3", "cal-day-head", eventDate(calDay));
-  const items = [head];
-  list.filter(ev => ev.style === "営業日" || ev.style === "休業日").forEach(ev => {
+  const items = [evEl("h3", "cal-day-head", eventDate(calDay)), ...dayItems(list)];
+  if (list.every(isShopDay)) items.push(evEl("p", "cal-day-hint", "イベントの予定はありません"));
+  panel.replaceChildren(...items);
+}
+// 1日分の予定（営業日・休業日の帯と、押すと詳細が開く予定）。月間表示の下と、週間表示で使う
+function dayItems(list) {
+  const notes = list.filter(isShopDay).map(ev => {
     const t = startTime(ev) && endTime(ev) ? `　${startTime(ev)}〜${endTime(ev)}` : "";
-    items.push(evEl("div", "cal-day-note " + calStyleClass(ev.style), `🏠 探究横丁は${ev.style}${ev.style === "営業日" ? t : ""}`));
+    return evEl("div", "cal-day-note " + calStyleClass(ev.style), `🏠 探究横丁は${ev.style}${ev.style === "営業日" ? t : ""}`);
   });
-  const events = list.filter(ev => ev.style !== "営業日" && ev.style !== "休業日");
-  if (!events.length) items.push(evEl("p", "cal-day-hint", "イベントの予定はありません"));
-  events.forEach(ev => {
+  const rows = list.filter(ev => !isShopDay(ev)).map(ev => {
     const row = evEl("button", "cal-day-ev " + calStyleClass(ev.style));
     row.type = "button";
     row.onclick = () => openCalEvent(ev);
     const time = startTime(ev) ? startTime(ev) + (endTime(ev) ? "〜" + endTime(ev) : "〜") : "終日";
     row.append(evEl("span", "cal-day-time", time), evEl("span", "cal-day-title", ev.title),
       evEl("span", "cal-day-place", [ev.place, ev.style].filter(Boolean).join("　")));
-    items.push(row);
+    return row;
   });
-  panel.replaceChildren(...items);
+  return [...notes, ...rows];
 }
 function openCalEvent(ev) {
   openEvent(ev, splitKind(ev.kind || ev.category || "").icon);
 }
+
+// ---- カレンダーを画像にする ----
+// 見ている月・週を、インスタ（正方形・縦長）やスライド（横長）に貼れる画像にする。端末の中だけで作り、どこにも送らない
+// 配色はダークモードでも明るいまま。文字は、その期間の予定が全部入るいちばん大きいサイズを選ぶ（staff.html の発信用の画像と同じ雰囲気）
+const POSTER_SIZE = { sq: [1080, 1080], tall: [1080, 1350], wide: [1920, 1080] };
+const POSTER_NAME = { sq: "1x1", tall: "4x5", wide: "16x9" };
+const POSTER_COLOR = { "コミュニティ限定": "#E07B00", "オンライン": "#306AA7", "リアル": "#D2382A" };
+const POSTER_FONT = "'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', sans-serif";
+let posterShape = "sq", posterBlob = null, posterJob = 0;
+
+// 画像に入れる予定と見出し。community が false なら、コミュニティ限定の予定を除く
+function posterData(community) {
+  const week = calView === "week";
+  let days;
+  if (week) days = weekDays(calWeek);
+  else {
+    days = [];
+    for (let d = calMonth + "-01"; d.startsWith(calMonth); d = shiftDay(d, 1)) days.push(d);
+  }
+  const events = calEvents.filter(ev => days.includes(ev.when.slice(0, 10)) && (community || calStyleClass(ev.style) !== "cal-community"));
+  const md = day => `${+day.slice(5, 7)}/${+day.slice(8)}`;
+  return { week, year: days[0].slice(0, 4), title: week ? `${md(days[0])}〜${md(days[6])}` : `${+calMonth.slice(5)}月`,
+    hours: openHours(events.filter(ev => ev.style === "営業日")), events,
+    days: days.map(day => ({ day, dow: (new Date(day + "T00:00:00Z").getUTCDay() + 6) % 7, list: events.filter(ev => ev.when.startsWith(day)) })) };
+}
+// 幅に合わせて折り返す。英数字の途中では切らず、閉じるかっこや「、」を行の頭に、開くかっこを行の終わりに置かない。max 行を超えたら「…」にする
+function posterWrap(text, width, measure, max) {
+  const lines = [];
+  let line = "";
+  for (const token of String(text).replace(/\s+/g, " ").match(/[A-Za-z0-9'&.:/_-]+|\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}\p{Emoji_Modifier}]*|./gu) || []) {
+    for (const part of measure(token) > width ? [...token] : [token]) {
+      if (!line || measure(line + part) <= width) { line += part; continue; }
+      const chars = [...line];
+      let carry = "";
+      if (/^[、。，．！？!?）」』】〉》〜ー…・)\]]/.test(part) && chars.length > 1) carry = chars.pop();
+      while (chars.length > 1 && /[「『【（〈《(\[]/.test(chars[chars.length - 1])) carry = chars.pop() + carry;
+      lines.push(chars.join("").trimEnd());
+      line = (carry + part).trimStart();
+    }
+  }
+  if (line) lines.push(line);
+  if (lines.length <= max) return { lines, cut: false };
+  let last = lines[max - 1];
+  while (last && measure(last + "…") > width) last = [...last].slice(0, -1).join("");
+  return { lines: [...lines.slice(0, max - 1), last + "…"], cut: true };
+}
+// 段の高さ：同じ高さを基本にして、予定の多い段だけ高くする。足りないときは、必要な高さの割合で分ける
+function posterHeights(needs, total) {
+  const sum = needs.reduce((a, b) => a + b, 0);
+  if (sum > total) return needs.map(n => n / sum * total);
+  const fixed = new Set();
+  for (;;) {
+    const rest = total - [...fixed].reduce((a, i) => a + needs[i], 0), share = rest / (needs.length - fixed.size);
+    const over = needs.findIndex((n, i) => !fixed.has(i) && n > share + 0.01);
+    if (over < 0) return needs.map((n, i) => (fixed.has(i) ? n : share));
+    fixed.add(over);
+  }
+}
+function drawPoster(shape, data, icon) {
+  const [W, H] = POSTER_SIZE[shape], wide = shape === "wide", tall = shape === "tall";
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const c = canvas.getContext("2d");
+  const INK = "#4A4234", SUB = "#756B5A", LINE = "#EEE6D5", YELLOW = "#F8CA3F", BLUE = "#306AA7", RED = "#D2382A", GRAY = "#8A8373";
+  const font = (size, weight = 700) => { c.font = `${weight} ${size}px ${POSTER_FONT}`; };
+  const widthOf = (text, size, weight) => { font(size, weight); return c.measureText(text).width; };
+  const write = (text, x, y, size, color, align = "left", weight = 700) => { font(size, weight); c.fillStyle = color; c.textAlign = align; c.fillText(text, x, y); };
+  const box = (x, y, w, h, r, color) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = color; c.fill(); };
+  const tint = color => color + "1C"; // うすい色（#RRGGBB に透明度を足す）
+
+  // 背景
+  const bg = c.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, "#FFE99A"); bg.addColorStop(0.6, "#FFF8DC"); bg.addColorStop(1, "#FFF3C4");
+  c.fillStyle = bg; c.fillRect(0, 0, W, H);
+
+  // 見出しと凡例。インスタの一覧では左右が切れることがあるので、正方形・縦長では中央に置く
+  const M = wide ? 60 : 40, big = wide ? 92 : tall ? 104 : 84, small = wide ? 34 : 30;
+  const label = "探究タウン イベントカレンダー", base = wide ? 122 : tall ? 180 : 142;
+  const titleW = widthOf(data.title, big), yearW = widthOf(data.year, small);
+  let x = wide ? M : (W - titleW - 14 - yearW) / 2;
+  write(data.title, x, base, big, INK);
+  write(data.year, x + titleW + 14, base, small, SUB);
+  if (wide) write(label, x + titleW + 14 + yearW + 28, base, small, "#A95D17");
+  else write(label, W / 2, tall ? 72 : 54, small, "#A95D17", "center");
+  const keys = [];
+  if (data.events.some(ev => ev.style === "営業日")) keys.push(["営業日" + (data.hours ? " " + data.hours : ""), null]);
+  Object.keys(POSTER_COLOR).forEach(k => { if (data.events.some(ev => !isShopDay(ev) && calStyleClass(ev.style) === CAL_STYLES[k])) keys.push([k, POSTER_COLOR[k]]); });
+  const ks = wide ? 24 : 23, kh = ks + 16, kw = keys.map(k => widthOf(k[0], ks) + 32), kAll = kw.reduce((a, b) => a + b + 10, -10);
+  let kx = wide ? W - M - kAll : (W - kAll) / 2;
+  const ky = wide ? base - kh + 4 : base + (tall ? 28 : 20);
+  keys.forEach(([text, color], i) => {
+    box(kx, ky, kw[i], kh, kh / 2, color || YELLOW);
+    if (color) box(kx + 3, ky + 3, kw[i] - 6, kh - 6, kh / 2, "#FFFFFF");
+    write(text, kx + 16, ky + kh / 2 + ks * 0.36, ks, color || INK);
+    kx += kw[i] + 10;
+  });
+
+  // 白いカード
+  const foot = wide ? 74 : tall ? 88 : 72;
+  const top = wide ? 158 : ky + kh + (tall ? 26 : 18), card = { x: M, y: top, w: W - M * 2, h: H - foot - top };
+  c.save(); c.shadowColor = "rgba(119,91,38,.18)"; c.shadowBlur = 30; c.shadowOffsetY = 8; box(card.x, card.y, card.w, card.h, 32, "#FFFFFF"); c.restore();
+  c.save(); c.beginPath(); c.roundRect(card.x, card.y, card.w, card.h, 32); c.clip();
+
+  // 1つの予定の中身。inline なら「19:00 題名」と続けて書き、そうでなければ「時間〜@場所」の行を題名の上に置く
+  const agenda = data.week && !wide;                 // 週の正方形・縦長は1日1段。ほかはマス目
+  const gapOf = way => (agenda && !way.tight ? 8 : 5);
+  const layout = (ev, w, size, way) => {
+    const time = startTime(ev), place = firstPlace(ev) ? "@" + firstPlace(ev) : "";
+    const ss = Math.round(size * 0.84), inner = w - size * 0.9;
+    const title = posterWrap((way.inline && time ? time + " " : "") + ev.title, inner, t => widthOf(t, size), way.lines);
+    let subs = [];
+    if (!way.inline) {
+      const one = (time ? time + "〜" : "") + place;
+      subs = widthOf(one, ss) <= inner ? [one] : [time ? time + "〜" : "", posterWrap(place, inner, t => widthOf(t, ss), 1).lines[0]];
+      subs = subs.filter(Boolean);
+    }
+    return { title, subs, ss, time, place, h: title.lines.length * size * 1.24 + subs.length * ss * 1.3 + size * 0.36 };
+  };
+  const stack = (list, w, size, way) => { // 1日分の高さ
+    const items = list.map(ev => layout(ev, w, size, way));
+    return { h: items.reduce((a, i) => a + i.h + gapOf(way), 0), cut: items.some(i => i.title.cut) };
+  };
+  const drawStack = (list, x, y, w, bottom, size, way) => { // 入りきらない分は「ほか○件」
+    for (let i = 0; i < list.length; i++) {
+      const it = layout(list[i], w, size, way), last = i === list.length - 1;
+      if (y + it.h + (last ? 0 : size * 1.3) > bottom + 1) { write(`ほか${list.length - i}件`, x + 4, Math.min(y + size, bottom - 2), size * 0.9, SUB); return; }
+      const color = POSTER_COLOR[list[i].style] || POSTER_COLOR["コミュニティ限定"];
+      box(x, y, w, it.h, 8, tint(color));
+      box(x, y, 5, it.h, 2, color);
+      let ty = y + size * 0.16;
+      const tx = x + size * 0.6;
+      it.subs.forEach(sub => { write(sub, tx, ty + it.ss, it.ss, color); ty += it.ss * 1.3; });
+      it.title.lines.forEach((text, n) => {
+        write(text, tx, ty + size, size, INK);
+        if (!n && way.inline && it.time) write(it.time, tx, ty + size, size, color); // 時刻だけ色を付ける
+        // 1日1段の画像で、右に余りがあれば場所も書く
+        if (agenda && way.inline && it.title.lines.length === 1 && widthOf(text, size) + widthOf(it.place, it.ss) + size * 2 < w) write(it.place, x + w - size * 0.5, ty + size, it.ss, SUB, "right");
+        ty += size * 1.24;
+      });
+      y += it.h + gapOf(way);
+    }
+  };
+  // 書き方（ways）を好ましい順に、それぞれ文字の大きいほうから試し、全部入ったものを使う。whole は題名を略さないもの
+  // どれでも入らなければ、最後の書き方のいちばん小さい文字にして、入らない予定は「ほか○件」にする
+  const choose = (ways, needsOf, total) => {
+    for (const way of ways) for (let size = way.max; size >= way.min; size--) {
+      const n = needsOf(size, way);
+      if (!(way.whole && n.cut) && n.needs.reduce((a, b) => a + b, 0) <= total) return { size, way, heights: posterHeights(n.needs, total) };
+    }
+    const way = ways[ways.length - 1];
+    return { size: way.min, way, heights: posterHeights(needsOf(way.min, way).needs, total) };
+  };
+  const shopOf = list => list.find(ev => ev.style === "営業日") || list.find(ev => ev.style === "休業日");
+  const eventsOf = list => list.filter(ev => !isShopDay(ev));
+  const dayColor = dow => (dow === 5 ? BLUE : dow === 6 ? RED : INK);
+  const badge = (text, x, y, size, open) => { // 「営業日」「休業日」の印。返すのは幅
+    const w = widthOf(text, size) + size * 0.9;
+    box(x, y, w, size * 1.5, size * 0.75, open ? YELLOW : GRAY);
+    write(text, x + size * 0.45, y + size * 1.11, size, open ? INK : "#FFFFFF");
+    return w;
+  };
+  const line = (x1, y1, x2, y2) => { c.strokeStyle = LINE; c.lineWidth = 2; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
+
+  if (agenda) {
+    const left = 140, w = card.w - left - 24;
+    const badgeOf = way => (way.tight ? 17 : 22), padOf = way => (way.tight ? 6 : 10);
+    const shopH = (d, way) => (shopOf(d.list) ? badgeOf(way) * 1.5 + gapOf(way) : 0);
+    const plan = choose([
+      { max: 38, min: 27, lines: 2, whole: true }, { max: 32, min: 24, lines: 2, whole: true, inline: true }, { max: 28, min: 20, lines: 1, inline: true },
+      { max: 22, min: 17, lines: 1, inline: true, tight: true }, // 予定がとても多い週：すき間も詰める
+    ], (size, way) => {
+      const all = data.days.map(d => ({ ...stack(eventsOf(d.list), w, size, way), shop: shopH(d, way) }));
+      return { needs: all.map(a => Math.max(way.tight ? 54 : 64, a.h + a.shop - gapOf(way) + padOf(way) * 2)), cut: all.some(a => a.cut) };
+    }, card.h);
+    let y = card.y;
+    data.days.forEach((d, i) => {
+      const h = plan.heights[i], mid = y + h / 2, events = eventsOf(d.list), shop = shopOf(d.list);
+      if (i) line(card.x, y, card.x + card.w, y);
+      write(String(+d.day.slice(8)), card.x + 56, mid + 17, 48, dayColor(d.dow), "center");
+      c.beginPath(); c.arc(card.x + 106, mid, 17, 0, 7); c.fillStyle = d.dow === 5 ? BLUE : d.dow === 6 ? RED : YELLOW; c.fill();
+      write("月火水木金土日"[d.dow], card.x + 106, mid + 7, 20, d.dow > 4 ? "#FFFFFF" : INK, "center");
+      const used = Math.min(h - padOf(plan.way) * 2, shopH(d, plan.way) + stack(events, w, plan.size, plan.way).h - gapOf(plan.way));
+      let ty = mid - Math.max(used, 0) / 2;
+      if (shop) {
+        const hours = shop.style === "営業日" && startTime(shop) && endTime(shop) ? ` ${startTime(shop)}〜${endTime(shop)}` : "";
+        badge(`探究横丁 ${shop.style}${hours}`, card.x + left, ty, badgeOf(plan.way), shop.style === "営業日");
+        ty += shopH(d, plan.way);
+      }
+      drawStack(events, card.x + left, ty, w, y + h - padOf(plan.way), plan.size, plan.way);
+      y += h;
+    });
+  } else {
+    const cw = card.w / 7, dowH = wide ? 52 : 46, pad = wide ? 10 : 6, ds = wide ? 32 : 27, dateH = ds * 1.4;
+    const rows = [];
+    data.days.forEach(d => { if (!rows.length || d.dow === 0) rows.push([]); rows[rows.length - 1].push(d); });
+    const plan = choose(data.week ? [
+      { max: 32, min: 22, lines: 5, whole: true }, { max: 26, min: 18, lines: 3 }, { max: 22, min: 17, lines: 2, inline: true },
+    ] : [
+      { max: wide ? 30 : 26, min: wide ? 22 : 20, lines: 5, whole: true, inline: true }, { max: wide ? 22 : 20, min: 18, lines: 3, inline: true }, { max: 20, min: 16, lines: 2, inline: true },
+    ], (size, way) => {
+      let cut = false;
+      const needs = rows.map(row => Math.max(...row.map(d => {
+        const s = stack(eventsOf(d.list), cw - pad * 2, size, way);
+        cut = cut || s.cut;
+        return dateH + s.h + pad * 2;
+      })));
+      return { needs, cut };
+    }, card.h - dowH);
+    "月火水木金土日".split("").forEach((t, i) => {
+      const cx = card.x + cw * (i + 0.5), cy = card.y + dowH / 2 + 2;
+      c.beginPath(); c.arc(cx, cy, 18, 0, 7); c.fillStyle = i === 5 ? BLUE : i === 6 ? RED : YELLOW; c.fill();
+      write(t, cx, cy + 8, 22, i > 4 ? "#FFFFFF" : INK, "center");
+    });
+    let y = card.y + dowH;
+    rows.forEach((row, r) => {
+      const h = plan.heights[r];
+      for (let i = 0; i < 7; i++) if (!row.some(d => d.dow === i)) { c.fillStyle = "#FBF7EC"; c.fillRect(card.x + cw * i, y, cw, h); }
+      line(card.x, y, card.x + card.w, y);
+      for (let i = 1; i < 7; i++) line(card.x + cw * i, y, card.x + cw * i, y + h);
+      row.forEach(d => {
+        const x = card.x + cw * d.dow + pad, num = String(+d.day.slice(8)), shop = shopOf(d.list);
+        write(num, x + 2, y + pad + ds * 0.92, ds, dayColor(d.dow));
+        if (shop) badge(shop.style, x + 2 + widthOf(num, ds) + 8, y + pad + ds * 0.14, wide ? 20 : 17, shop.style === "営業日");
+        drawStack(eventsOf(d.list), x, y + pad + dateH, cw - pad * 2, y + h - pad, plan.size, plan.way);
+      });
+      y += h;
+    });
+  }
+  c.restore();
+
+  // 下に、Qたんと「探究タウン」
+  const name = "探究タウン", ns = wide ? 34 : 32, r = 24, fy = H - foot / 2 + (wide ? 4 : 2), nw = r * 2 + 12 + widthOf(name, ns);
+  const fx = (W - nw) / 2;
+  if (icon) { c.save(); c.beginPath(); c.arc(fx + r, fy, r, 0, 7); c.fillStyle = "#FFFFFF"; c.fill(); c.clip(); c.drawImage(icon, fx, fy - r, r * 2, r * 2); c.restore(); }
+  write(name, fx + r * 2 + 12, fy + ns * 0.36, ns, INK);
+  return canvas;
+}
+
+function openCalImage() {
+  document.getElementById("calImgTitle").textContent = calView === "week" ? "1週間のカレンダーを画像にする" : "1か月のカレンダーを画像にする";
+  document.getElementById("calImgPopup").scrollTop = 0;
+  try { history.pushState({ calImage: true }, ""); } catch (e) { /* 使えないブラウザでは何もしない */ }
+  document.getElementById("calImgOverlay").classList.add("show");
+  makeCalImage();
+}
+function closeCalImage() {
+  const overlay = document.getElementById("calImgOverlay");
+  if (!overlay.classList.contains("show")) return;
+  overlay.classList.remove("show");
+  if (history.state && history.state.calImage) history.back();
+}
+// 画像を先に作っておく（iPhone は、ボタンを押した直後でないとコピーできないため）
+async function makeCalImage() {
+  const job = ++posterJob, img = document.getElementById("calImgPreview"), msg = document.getElementById("calImgMsg");
+  const buttons = [document.getElementById("calImgCopy"), document.getElementById("calImgSave")];
+  document.querySelectorAll("#calImgShapes button").forEach(b => {
+    b.classList.toggle("active", b.dataset.shape === posterShape);
+    b.setAttribute("aria-pressed", String(b.dataset.shape === posterShape));
+  });
+  buttons.forEach(b => { b.disabled = true; });
+  posterBlob = null;
+  msg.textContent = "画像を作っています…";
+  try {
+    const data = posterData(document.getElementById("calImgCommunity").checked);
+    const icon = new Image();
+    icon.src = "images/qtan-icon.png";
+    // 画像の中だけに出る文字も、丸い文字で描けるように先に読み込む（読めなければ端末の文字で描く）
+    const words = [...new Set(data.events.map(ev => ev.title + ev.place).join("") + "0123456789:/@〜…月火水木金土日年件ほか探究タウン横丁営業休業日イベントカレンダーコミュニティ限定オンラインリアル")].join("");
+    const wait = new Promise(done => setTimeout(done, 5000));
+    await Promise.race([Promise.all([document.fonts.load(`700 24px 'Zen Maru Gothic'`, words), icon.decode()].map(p => p.catch(() => {}))), wait]);
+    if (job !== posterJob) return;
+    const canvas = drawPoster(posterShape, data, icon.naturalWidth ? icon : null);
+    const blob = await new Promise(done => canvas.toBlob(done, "image/png"));
+    if (job !== posterJob) return;
+    if (!blob) throw new Error("toBlob");
+    posterBlob = blob;
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.src = URL.createObjectURL(blob);
+    img.alt = `${data.title}のカレンダーの画像`;
+    img.hidden = false;
+    msg.textContent = "";
+    buttons.forEach(b => { b.disabled = false; });
+  } catch (e) {
+    if (job === posterJob) msg.textContent = "画像を作れませんでした。もう一度開いてください。";
+  }
+}
+document.getElementById("calImgShapes").onclick = e => {
+  const shape = e.target.dataset.shape;
+  if (shape && shape !== posterShape) { posterShape = shape; makeCalImage(); }
+};
+document.getElementById("calImgCommunity").onchange = makeCalImage;
+document.getElementById("calImgCopy").onclick = async () => {
+  const msg = document.getElementById("calImgMsg");
+  if (!posterBlob) return;
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": posterBlob })]);
+    msg.textContent = "✅ コピーしました。スライドなどに貼り付けてください";
+  } catch (e) {
+    msg.textContent = "この端末ではコピーできませんでした。「保存」を使ってください";
+  }
+};
+// 保存：スマホは共有メニュー（「画像を保存」やインスタ）、使えないときはダウンロード（staff.html と同じ）
+document.getElementById("calImgSave").onclick = async () => {
+  if (!posterBlob) return;
+  const when = calView === "week" ? "week_" + calWeek.replace(/-/g, "") : calMonth.replace("-", "");
+  const file = new File([posterBlob], `tankyutown_calendar_${when}_${POSTER_NAME[posterShape]}.png`, { type: "image/png" });
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = document.getElementById("calImgPreview").src;
+  a.download = file.name;
+  a.click();
+};
 
 // ---- 右上のメニュー（三本線） ----
 function toggleMenu(open = document.getElementById("menuList").hidden) {
@@ -2969,6 +3425,7 @@ document.addEventListener("keydown", e => {
   if (!document.getElementById("menuList").hidden) { toggleMenu(false); document.getElementById("menuBtn").focus(); return; }
   if (document.getElementById("showView").classList.contains("show")) closeShowView(); // 手前の画面から1つずつ閉じる
   else if (document.getElementById("evOverlay").classList.contains("show")) closeEvent();
+  else if (document.getElementById("calImgOverlay").classList.contains("show")) closeCalImage();
   else closePopup();
 });
 function handleOverlayClick(e) { if(e.target===document.getElementById("overlay")) closePopup(); }
