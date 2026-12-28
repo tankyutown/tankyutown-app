@@ -9,7 +9,7 @@
 | `group.html` | 運営用の「グループ分け／ランダム1on1」ツール（https://tankyutown.github.io/tankyutown-app/group.html ）。メンバー向けのページからはリンクしない |
 | `staff.html` | 運営用の統計サイト（https://tankyutown.github.io/tankyutown-app/staff.html ）。`index.html` の右上のメニュー（三本線）の「運営用」から開ける |
 | `stats.html` | `staff.html` の前の住所。開くと `staff.html` に移るだけ（前のブックマーク用） |
-| `tests/page.test.js` | ページの確認（`node tests/page.test.js`） |
+| `tests/page.test.js` | ページの確認（`node tests/page.test.js`）。GitHub に送ると Actions「テスト」が自動で流す（`.github/workflows/tests.yml`） |
 | `vendor/qrcode.js` | QRコードを作る部品（qrcode-generator 2.0.4、MITライセンス）。もらったまま置いているので、書き換えない |
 | `images/` | 左上のアイコン（Qたん）、タブのアイコン、iPhone の「ホーム画面に追加」のアイコン（探究タウンアプリだけ。`apple-touch-icon.png` は白い背景、`apple-touch-icon-dark.png` は黒い背景で、端末がダークのときに使う。追加したときの設定で決まり、後から自動では変わらない。180×180）。Googleドライブの画像に頼らず、リポジトリに置く |
 | `app.webmanifest` | スマホの「ホーム画面に追加」で、アプリのように開くための設定（名前（`name`）は「探究タウンアプリ」、アイコンの下に出る短い名前（`short_name`）は、途中で切れないよう「探究タウン」・開き方・Android のアイコン `images/app-icon-*.png`。`maskable` は機種ごとに丸や四角に切り抜かれるので余白が広い）。iPhone のアイコンは `apple-touch-icon` のほうが使われる |
