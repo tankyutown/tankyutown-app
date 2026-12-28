@@ -40,7 +40,7 @@
 - **まちがいの制限** … 10分のあいだに、ちがう言葉を30通り試されたら、その10分が終わるまで正しい合言葉でも受け付けない（`PASS_GUARD_LIMIT`。運営アラートに知らせる）。
   だれが試したかは GAS から分からないので、全員に効く。合言葉は2つ（このアプリ・統計サイト）を別々に数える。前に開いた端末では、覚えているメンバー一覧はそのまま見られる。
 - 合言葉は URL に付けず、POST（本文）で送る。GAS は前の版のページのために、GET も受け取る。
-- ページからの問い合わせは tankyutown/tankyutown の `gas/member_directory.gs` の `doGet(e)`・`doPost(e)` が受け取る。この Apps Script のプロジェクトの `doGet`・`doPost` はここだけ（ほかのファイルに書かない）。`page=oneonone` は1on1のお誘いツール（同じく `gas/one_on_one.gs`）に、`page=stats` は統計サイト（同じく `gas/stats.gs`）に回す。
+- ページからの問い合わせは tankyutown/tankyutown の `gas/member_directory.gs` の `doGet(e)`・`doPost(e)` が受け取る。この Apps Script のプロジェクトの `doGet`・`doPost` はここだけ（ほかのファイルに書かない）。`page=group` はグループ分け（tankyutown/tankyutown の `gas/town_tools.gs`）に、`page=oneonone` は1on1のお誘いツール（同じく `gas/one_on_one.gs`）に、`page=stats` は統計サイト（同じく `gas/stats.gs`）に回す。
 - 合言葉は全角・半角、前後の空白の違いを区別しない。違うときは、総当たりを遅らせるため1.5秒待ってから返す。
 
 ## Discord ログイン（試し中）
@@ -108,10 +108,11 @@
 - 返ってきた文は `textContent` で出す（innerHTML に入れない）。
 
 ## グループ分けツール（`group.html`）
-- メンバーも運営も使う。合言葉は聞かない。決めごとは tankyutown/tankyutown の decisions #67。
-- グループ分け・ランダム1on1とも、ブラウザの中だけで行う。入力した名前はどこにも送らず、保存もしない（`connect-src 'none'` で、送ること自体を止めている）。
-- グループ分けは、同じ属性の人を散らしながら、グループの人数の差が1人までになるように分ける。
-- 前にだれとペアになったかは記録しない。毎回くじを引くだけ。
+- メンバーも運営も使う。このアプリに入ったことのある端末なら、同じ合言葉・Discord ログインで動く（入れ直さない）。決めごとは tankyutown/tankyutown の decisions #67。
+- 分け方：ブラウザが、同じ属性の人を散らしながら、グループの人数の差が1人までになるように分ける。次に GAS（`page=group`、tankyutown/tankyutown の `gas/town_tools.gs`）が、同じ属性の人どうしを入れ替えて、前と同じ組み合わせを減らす。
+- 「この組み合わせで決定」を押したときだけ、シート「ペア履歴」に記録する。前の記録は画面に渡さない。
+- 通信できない・アプリに入っていないときは、くじ引きだけで分ける（そのことを画面に書く）。
+- 「えらぶ」は、端末に覚えているメンバー一覧の探究ネームから入れる。一覧にいない人は手で書く。
 - 色と形は `index.html` にそろえる。明るさは、探究タウンアプリで選んだものに合わせる。
 
 ## 統計サイト（`staff.html`・運営用）

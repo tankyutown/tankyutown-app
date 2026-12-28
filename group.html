@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>グループ分け｜探究タウンアプリ</title>
-<!-- メンバーも運営も使う。入力した名前はこの端末の中だけで使い、どこにも送らない・保存しない（connect-src 'none' で、送ること自体を止めている） -->
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<!-- メンバーも運営も使う。前と同じ組み合わせを避けるため、名前を GAS に送る。前の記録は受け取らない。送り先は connect-src に書いた所だけ -->
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline'; connect-src https://script.google.com https://*.googleusercontent.com https://aplyuvydodtifivlmcio.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" href="images/favicon.png">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
@@ -58,7 +58,7 @@
   .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 700; }
   .setting-row .hint { font-weight: 500; }
   .num-ctrl { display: flex; align-items: center; gap: 8px; }
-  .num-btn { width: 44px; height: 44px; font-size: 20px; background: var(--bg); border: 1px solid var(--line); border-radius: 50%; }
+  .num-btn { flex-shrink: 0; width: 44px; height: 44px; font-size: 20px; background: var(--bg); border: 1px solid var(--line); border-radius: 50%; }
   .num-val { min-width: 28px; font-size: 20px; font-weight: 700; text-align: center; }
 
   .btn-main, .btn-sub { display: block; width: 100%; min-height: 50px; margin-top: 14px; font-weight: 700; border-radius: 999px; }
@@ -76,6 +76,23 @@
   .group-member .tag { flex-shrink: 0; max-width: 45%; }
   .pair-members { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
 
+  .pick-btn { min-height: 36px; margin-left: auto; padding: 0 14px; font-size: 13px; font-weight: 700; color: var(--head); background: var(--glow); border: 1px solid var(--line); border-radius: 999px; }
+  .note { margin: 0 4px 10px; font-size: 13px; color: var(--sub); }
+  .decide { margin-top: 12px; }
+  .btn-main:disabled, .btn-sub:disabled { opacity: .55; cursor: default; }
+
+  dialog { width: min(440px, calc(100vw - 24px)); max-height: min(640px, calc(100dvh - 24px)); margin: auto; padding: 16px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 26px; }
+  dialog[open] { display: flex; flex-direction: column; gap: 10px; }
+  dialog::backdrop { background: rgb(0 0 0 / .45); }
+  dialog h2 { font-size: 17px; color: var(--head); }
+  #pick-search { width: 100%; min-height: 44px; padding: 0 16px; font-size: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; }
+  #pick-list { flex: 1; min-height: 120px; overflow: auto; border: 1px solid var(--line); border-radius: 16px; }
+  .pick-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 14px; overflow-wrap: anywhere; cursor: pointer; }
+  .pick-row + .pick-row { border-top: 1px solid var(--line); }
+  .pick-row input { flex-shrink: 0; width: 20px; height: 20px; accent-color: #A95D17; }
+  .result-btns.in-dialog { margin: 0; }
+  .in-dialog .btn-main { min-height: 44px; margin: 0; font-size: 14px; }
+
   .toast { position: fixed; bottom: 28px; left: 50%; padding: 9px 22px; font-size: 13px; font-weight: 700; white-space: nowrap; color: var(--bg); background: var(--ink);
     border-radius: 999px; opacity: 0; transform: translate(-50%, 16px); transition: opacity .2s, transform .2s; pointer-events: none; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
@@ -88,7 +105,7 @@
 <main class="container">
   <a class="back" href="./">← 探究タウンアプリにもどる</a>
   <h1>🎲 グループ分け</h1>
-  <p class="subtitle">入力した名前は、この端末の中だけで使います。どこにも送りません</p>
+  <p class="subtitle">前に一緒だった人と、なるべくちがう人になるように分けます</p>
 
   <div class="mode-tabs">
     <button type="button" class="mode-tab active" id="tab-group" aria-pressed="true" onclick="switchMode('group')">👥 グループ分け</button>
@@ -102,15 +119,17 @@
       <div class="card wide">
         <div class="col-header">
           <span class="tag c-fasili">ファシリ（進行役）</span>
-          <span class="hint">書いた順にグループを受け持ちます</span>
+                    <button type="button" class="pick-btn" hidden aria-label="ファシリ（進行役）をメンバーからえらぶ" onclick="openPicker('fasili', 'ファシリ（進行役）')">えらぶ</button>
         </div>
         <textarea class="col-textarea" id="input-fasili" aria-label="ファシリ（進行役）の名前" placeholder="例：&#10;Aさん&#10;Bさん&#10;Cさん" rows="3" oninput="updatePreview('fasili')"></textarea>
         <div class="tags-preview" id="preview-fasili"></div>
+        <p class="hint">書いた順にグループを受け持ちます</p>
       </div>
       <div class="card">
         <div class="col-header">
           <span class="tag c-attr1">属性①</span>
           <input class="label-input" id="label-attr1" aria-label="属性①の呼び名" placeholder="呼び名（任意）">
+          <button type="button" class="pick-btn" hidden aria-label="属性①をメンバーからえらぶ" onclick="openPicker('attr1', '属性①')">えらぶ</button>
         </div>
         <textarea class="col-textarea" id="input-attr1" aria-label="属性①の名前" placeholder="1行に1人ずつ" rows="3" oninput="updatePreview('attr1')"></textarea>
         <div class="tags-preview" id="preview-attr1"></div>
@@ -119,6 +138,7 @@
         <div class="col-header">
           <span class="tag c-attr2">属性②</span>
           <input class="label-input" id="label-attr2" aria-label="属性②の呼び名" placeholder="呼び名（任意）">
+          <button type="button" class="pick-btn" hidden aria-label="属性②をメンバーからえらぶ" onclick="openPicker('attr2', '属性②')">えらぶ</button>
         </div>
         <textarea class="col-textarea" id="input-attr2" aria-label="属性②の名前" placeholder="1行に1人ずつ" rows="3" oninput="updatePreview('attr2')"></textarea>
         <div class="tags-preview" id="preview-attr2"></div>
@@ -127,6 +147,7 @@
         <div class="col-header">
           <span class="tag c-attr3">属性③</span>
           <input class="label-input" id="label-attr3" aria-label="属性③の呼び名" placeholder="呼び名（任意）">
+          <button type="button" class="pick-btn" hidden aria-label="属性③をメンバーからえらぶ" onclick="openPicker('attr3', '属性③')">えらぶ</button>
         </div>
         <textarea class="col-textarea" id="input-attr3" aria-label="属性③の名前" placeholder="1行に1人ずつ" rows="3" oninput="updatePreview('attr3')"></textarea>
         <div class="tags-preview" id="preview-attr3"></div>
@@ -135,6 +156,7 @@
         <div class="col-header">
           <span class="tag c-attr4">属性④</span>
           <input class="label-input" id="label-attr4" aria-label="属性④の呼び名" placeholder="呼び名（任意）">
+          <button type="button" class="pick-btn" hidden aria-label="属性④をメンバーからえらぶ" onclick="openPicker('attr4', '属性④')">えらぶ</button>
         </div>
         <textarea class="col-textarea" id="input-attr4" aria-label="属性④の名前" placeholder="1行に1人ずつ" rows="3" oninput="updatePreview('attr4')"></textarea>
         <div class="tags-preview" id="preview-attr4"></div>
@@ -155,11 +177,16 @@
 
     <div id="result-section" hidden>
       <p class="section-label">3. 結果</p>
+      <p class="note" id="note-group" role="status"></p>
       <div class="result-btns">
-        <button type="button" class="btn-sub" onclick="doGrouping()">🔄 もう一度</button>
+        <button type="button" class="btn-sub" id="again-group" onclick="doGrouping()">🔄 もう一度</button>
         <button type="button" class="btn-sub" onclick="copyDiscord()">📋 Discord用コピー</button>
       </div>
       <div class="groups-list" id="groups-list"></div>
+      <div class="decide" id="decide-group">
+        <button type="button" class="btn-main" id="btn-decide-group" onclick="decide('group')">✅ この組み合わせで決定</button>
+        <p class="hint" style="margin-top:6px">決定すると名前を記録し、次から同じ組み合わせを避けます（6か月）。試しに分けただけなら、押さなくて大丈夫です</p>
+      </div>
     </div>
   </div>
 
@@ -169,23 +196,40 @@
       <div class="card">
         <div class="col-header">
           <span class="tag c-pair">参加者</span>
-          <span class="hint">人数が奇数のときは、1組だけ3人になります</span>
+                    <button type="button" class="pick-btn" hidden aria-label="参加者をメンバーからえらぶ" onclick="openPicker('pair', '参加者')">えらぶ</button>
         </div>
         <textarea class="col-textarea" id="input-pair" aria-label="参加者の名前" placeholder="例：&#10;Aさん&#10;Bさん&#10;Cさん&#10;Dさん" rows="8" oninput="updatePreview('pair')"></textarea>
         <div class="tags-preview" id="preview-pair"></div>
+        <p class="hint">人数が奇数のときは、1組だけ3人になります</p>
       </div>
     <button type="button" class="btn-main" id="btn-pair-generate" onclick="doPairing()">ペアを作る</button>
 
     <div id="pair-result-section" hidden>
       <p class="section-label">2. 結果</p>
+      <p class="note" id="note-pair" role="status"></p>
       <div class="result-btns">
-        <button type="button" class="btn-sub" onclick="doPairing()">🔄 もう一度</button>
+        <button type="button" class="btn-sub" id="again-pair" onclick="doPairing()">🔄 もう一度</button>
         <button type="button" class="btn-sub" onclick="copyPairDiscord()">📋 Discord用コピー</button>
       </div>
       <div class="groups-list" id="pair-list"></div>
+      <div class="decide" id="decide-pair">
+        <button type="button" class="btn-main" id="btn-decide-pair" onclick="decide('pair')">✅ この組み合わせで決定</button>
+        <p class="hint" style="margin-top:6px">決定すると名前を記録し、次から同じ組み合わせを避けます（6か月）。試しに分けただけなら、押さなくて大丈夫です</p>
+      </div>
     </div>
   </div>
 </main>
+
+<!-- メンバーからえらぶ -->
+<dialog id="picker" aria-labelledby="pick-title">
+  <h2 id="pick-title"></h2>
+  <input type="search" id="pick-search" placeholder="名前でさがす" aria-label="名前でさがす" oninput="renderPicker()">
+  <div id="pick-list"></div>
+  <div class="result-btns in-dialog">
+    <button type="button" class="btn-sub" onclick="document.getElementById('picker').close()">やめる</button>
+    <button type="button" class="btn-main" id="pick-ok" onclick="addPicked()">入れる</button>
+  </div>
+</dialog>
 
 <div class="toast" id="toast" role="status"></div>
 
@@ -231,11 +275,175 @@
     return a;
   }
 
+  /* ==================== 裏側（GAS）とのやり取り ==================== */
+  // 使えるのは、探究タウンアプリ（index.html）に入ったことのある端末。同じ合言葉・Discord ログインを使う（鍵の名前も同じ）。
+  // ここでは、だめだったときも端末の合言葉やログインを消さない（消して入り直させるのは index.html の役目）
+
+  var APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyCP1ANo82YhaAGYbP9kk0AWbhY5HDJVmXNUZHqnleFxDIhcWjidx9dOaoQymha6qHL/exec";
+  var LOGIN_API = "https://aplyuvydodtifivlmcio.supabase.co/functions/v1/app-login";
+  var ASK_TIMEOUT_MS = 20000;
+
+  function kept(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+  function readLogin() {
+    try { var k = JSON.parse(kept('discordLogin')); return k && k.session ? k : null; } catch (e) { return null; }
+  }
+  function canAsk() { return !!(readLogin() || kept('memberDirectoryPass')); }
+
+  // 名前・合言葉が URL に残らないよう、本文（POST）で送る
+  async function post(url, params) {
+    var res = await fetch(url, { method: 'POST', body: new URLSearchParams(params), signal: AbortSignal.timeout(ASK_TIMEOUT_MS) });
+    return res.json();
+  }
+  // ログインしていれば1時間の証明を（切れそうなら出し直して）、していなければ合言葉を付けて聞く。index.html の askMember と同じ
+  async function ask(params) {
+    var login = readLogin();
+    if (!login) return post(APPS_SCRIPT_URL, Object.assign({ pass: kept('memberDirectoryPass') || '' }, params));
+    if (!(login.accessUntil > Date.now() / 1000 + 60)) {
+      var got = await post(LOGIN_API, { action: 'renew', session: login.session });
+      if (!got.access) return { error: got.error || 'login_expired' };
+      var now = readLogin();
+      if (!now || now.session !== login.session) return { error: 'login_expired' };   // 待っているあいだにログアウトした
+      login = Object.assign(now, { access: got.access, accessUntil: got.accessUntil });
+      localStorage.setItem('discordLogin', JSON.stringify(login));
+    }
+    return post(APPS_SCRIPT_URL, Object.assign({ login: login.access }, params));
+  }
+
+  // くじ引きで分けた groups（[{ members: [{ name, col }] }]）を GAS に送り、前と同じ組み合わせが少なくなるように入れ替えてもらう。
+  // 人数・属性ごとの人数は変わらない。送るのは名前と「どの属性か」だけ（属性の呼び名は送らない）。
+  // 戻り値は、画面に出すひとこと。使えないときは、くじ引きのままにする（イベントの途中で止まらないように）
+  async function avoidRepeats(kind, groups) {
+    if (!canAsk()) return { ok: false, note: 'くじ引きで分けました。探究タウンアプリに入ってから開くと、前と同じ組み合わせを避けられます' };
+    try {
+      var got = await ask({ page: 'group', action: 'arrange', kind: kind, groups: JSON.stringify(groups.map(function(g) {
+        return g.members.map(function(m) { return [m.name, m.lead ? 'lead' : m.col]; });
+      })) });
+      var all = groups.flatMap(function(g) { return g.members; });
+      var order = got && got.groups;
+      // 全員が1回ずつ、同じ人数で返ってきたときだけ使う
+      if (Array.isArray(order) && order.length === groups.length && order.every(function(o, i) { return o.length === groups[i].members.length; }) &&
+          new Set(order.flat()).size === all.length && order.flat().every(function(n) { return all[n]; })) {
+        order.forEach(function(o, i) { groups[i].members = o.map(function(n) { return all[n]; }); });
+        return { ok: true, note: '前と同じ組み合わせを、なるべく避けて分けました' };
+      }
+      if (got && got.error === 'bad_request' && got.message) return { ok: false, note: 'くじ引きで分けました（' + got.message + '）' };
+      if (got && ['wrong_passphrase', 'login_expired', 'not_allowed'].includes(got.error)) {
+        return { ok: false, note: 'くじ引きで分けました。探究タウンアプリを開いて入り直すと、前と同じ組み合わせを避けられます' };
+      }
+    } catch (e) { /* つながらない。下の文を出す */ }
+    return { ok: false, note: 'いまは前の記録を確かめられないので、くじ引きで分けました。少し待って「もう一度」を押してください' };
+  }
+
+  var results = {};   // いま出している結果。{ group: { id, groups: [["Aさん", …], …] }, pair: … }
+
+  // くじ引き → 入れ替え → 表示。待っているあいだは、ボタンを押せなくする
+  async function makeResult(kind, groups, show) {
+    var btn = document.getElementById(kind === 'group' ? 'btn-generate' : 'btn-pair-generate');
+    var buttons = [btn, document.getElementById('again-' + kind), document.getElementById('btn-decide-' + kind)];
+    var label = btn.textContent;
+    buttons.forEach(function(b) { b.disabled = true; });
+    btn.textContent = '分けています…';
+    var done = await avoidRepeats(kind, groups);
+    buttons.forEach(function(b) { b.disabled = false; });
+    btn.textContent = label;
+    results[kind] = { id: Date.now().toString(36) + Math.random().toString(36).slice(2), saved: !done.ok,
+      groups: groups.map(function(g) { return g.members.map(function(m) { return m.name; }); }) };
+    document.getElementById('note-' + kind).textContent = done.note;
+    document.getElementById('decide-' + kind).hidden = !done.ok;
+    document.getElementById('btn-decide-' + kind).textContent = '✅ この組み合わせで決定';
+    show(groups);
+    var section = document.getElementById(kind === 'group' ? 'result-section' : 'pair-result-section');
+    section.hidden = false;
+    setTimeout(function() { section.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 100);
+  }
+
+  // 決まった組み合わせを記録する。押し直しても二重に記録しないよう、結果ごとの番号（id）を付ける
+  async function decide(kind) {
+    var btn = document.getElementById('btn-decide-' + kind), again = document.getElementById('again-' + kind), now = results[kind];
+    var make = document.getElementById(kind === 'group' ? 'btn-generate' : 'btn-pair-generate');
+    btn.disabled = again.disabled = make.disabled = true;
+    btn.textContent = '記録しています…';
+    var got = null;
+    try { got = await ask({ page: 'group', action: 'save', kind: kind, id: now.id, groups: JSON.stringify(now.groups) }); } catch (e) { /* 下で知らせる */ }
+    again.disabled = make.disabled = false;
+    now.saved = !!(got && got.ok);
+    btn.disabled = now.saved;
+    btn.textContent = now.saved ? '記録しました' : '✅ この組み合わせで決定';
+    if (!now.saved) showError('記録できませんでした。もう一度「決定」を押してください。', 'btn-decide-' + kind);
+  }
+
+  // 同じ名前が2つあると、どちらのことか分からない。あれば、その名前を返す
+  function sameName(names) {
+    var seen = new Set();
+    return names.find(function(n) { var k = n.normalize('NFKC').replace(/\s+/g, ''); if (seen.has(k)) return true; seen.add(k); return false; });
+  }
+
+  /* ==================== メンバーからえらぶ ==================== */
+
+  var memberNames = null;   // 探究ネーム（読みの順）
+  var pickKey = '', picked = new Set();
+
+  async function loadMemberNames() {
+    var rows = null;
+    try { rows = JSON.parse(kept('memberDirectoryCache')); } catch (e) { /* 壊れていれば聞き直す */ }
+    if (!Array.isArray(rows) || !rows.length) rows = await ask({ page: 'members' });
+    if (!Array.isArray(rows)) throw new Error('members');
+    var text = function(v) { return String(v == null ? '' : v).split(/\r?\n/)[0].trim(); };
+    return rows.map(function(r) { return { name: text(r['探究ネーム']), yomi: text(r['読み仮名']) }; })
+      .filter(function(m) { return m.name; })
+      .sort(function(a, b) { return (a.yomi || a.name).localeCompare(b.yomi || b.name, 'ja'); });
+  }
+
+  async function openPicker(key, label) {
+    pickKey = key;
+    picked = new Set();
+    document.getElementById('pick-title').textContent = label + 'をえらぶ';
+    document.getElementById('pick-search').value = '';
+    renderPicker();
+    document.getElementById('picker').showModal();
+    if (memberNames) return;
+    try { memberNames = await loadMemberNames(); renderPicker(); }
+    catch (e) { document.getElementById('pick-list').textContent = 'メンバーの一覧を読み込めませんでした。名前を手で入れてください。'; }
+  }
+
+  function renderPicker() {
+    var list = document.getElementById('pick-list');
+    document.getElementById('pick-ok').textContent = picked.size ? picked.size + '人を入れる' : '入れる';
+    document.getElementById('pick-ok').disabled = !picked.size;
+    if (!memberNames) { list.textContent = '読み込んでいます…'; return; }
+    // もう入れた人は出さない
+    var used = new Set((pickKey === 'pair' ? ['pair'] : ['fasili', 'attr1', 'attr2', 'attr3', 'attr4']).flatMap(getNames));
+    var plain = function(t) { return t.normalize('NFKC').toLowerCase().replace(/\s/g, '').replace(/[ァ-ヶ]/g, function(c) { return String.fromCharCode(c.charCodeAt(0) - 96); }); };
+    var word = plain(document.getElementById('pick-search').value);
+    var rows = memberNames.filter(function(m) { return !used.has(m.name) && (plain(m.name).includes(word) || plain(m.yomi).includes(word)); });
+    list.replaceChildren.apply(list, rows.map(function(m) {
+      var row = document.createElement('label'), box = document.createElement('input'), name = document.createElement('span');
+      row.className = 'pick-row';
+      box.type = 'checkbox';
+      box.checked = picked.has(m.name);
+      box.addEventListener('change', function() {
+        if (box.checked) picked.add(m.name); else picked.delete(m.name);
+        document.getElementById('pick-ok').textContent = picked.size ? picked.size + '人を入れる' : '入れる';
+        document.getElementById('pick-ok').disabled = !picked.size;
+      });
+      name.textContent = m.name;
+      row.append(box, name);
+      return row;
+    }));
+    if (!rows.length) list.textContent = 'あてはまる人がいません';
+  }
+
+  function addPicked() {
+    var area = document.getElementById('input-' + pickKey);
+    area.value = getNames(pickKey).concat(Array.from(picked)).join('\n');
+    updatePreview(pickKey);
+    document.getElementById('picker').close();
+  }
+
   /* ==================== グループ分け ==================== */
 
   var groupCount = 3;
   var currentGroups = [];
-
 
   function getNames(colKey) {
     return getNamesFromTextarea('input-' + colKey);
@@ -278,22 +486,20 @@
       return;
     }
 
+    var twice = sameName(['fasili', 'attr1', 'attr2', 'attr3', 'attr4'].flatMap(getNames));
+    if (twice) { showError('「' + twice + '」が2つあります。1つにするか、区別できる名前にしてください。', 'btn-generate'); return; }
+
     var assignedFasili = fasilis.slice(0, groupCount);
     var remainingFasili = fasilis.slice(groupCount);
 
     var groups = assignedFasili.map(function(name) {
-      return { name: name + 'グループ', vc: '', members: [{ name: name, col: 'fasili' }] };
+      return { name: name + 'グループ', vc: '', members: [{ name: name, col: 'fasili', lead: true }] };
     });
 
     ['attr1','attr2','attr3','attr4'].forEach(function(key) { spread(groups, getNames(key), key); });
     spread(groups, remainingFasili, 'fasili');
 
-    currentGroups = groups;
-    renderResult(groups);
-    document.getElementById('result-section').hidden = false;
-    setTimeout(function() {
-      document.getElementById('result-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 100);
+    makeResult('group', groups, function(g) { currentGroups = g; renderResult(g); });
   }
 
   function getAttrLabel(colKey) {
@@ -384,8 +590,6 @@
   }
 
   /* ==================== ランダム1on1 ==================== */
-  // その場でくじを引くだけ。前にだれとペアになったかは記録しない（tankyutown/tankyutown の docs/decisions.md #67）
-
   var currentPairs = [];   // [{ members: ["Aさん","Bさん"], vc: "" }, …]
 
   // 2人ずつに分ける。奇数のときは、最後の1組だけ3人
@@ -411,12 +615,13 @@
       showError('参加者を2人以上入力してください。', 'btn-pair-generate');
       return;
     }
-    currentPairs = chunkIntoPairs(shuffle(names)).map(function(members) { return { members: members, vc: '' }; });
-    renderPairResult();
-    document.getElementById('pair-result-section').hidden = false;
-    setTimeout(function() {
-      document.getElementById('pair-result-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 100);
+    var twice = sameName(names);
+    if (twice) { showError('「' + twice + '」が2つあります。1つにするか、区別できる名前にしてください。', 'btn-pair-generate'); return; }
+    var groups = chunkIntoPairs(shuffle(names)).map(function(g) { return { members: g.map(function(n) { return { name: n, col: 'pair' }; }) }; });
+    makeResult('pair', groups, function(done) {
+      currentPairs = done.map(function(g) { return { members: g.members.map(function(m) { return m.name; }), vc: '' }; });
+      renderPairResult();
+    });
   }
 
   function renderPairResult() {
@@ -461,19 +666,25 @@
 
   /* ==================== コピー共通 ==================== */
 
+  function copiedText() {
+    var now = results[document.getElementById('mode-pair').hidden ? 'group' : 'pair'];
+    return now && !now.saved ? 'コピーしました。「決定」も押してね' : 'Discord用にコピーしました！';
+  }
+
   function copyToClipboard(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function() { showToast('Discord用にコピーしました！'); });
+      navigator.clipboard.writeText(text).then(function() { showToast(copiedText()); });
     } else {
       var ta = document.createElement('textarea');
       ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
       document.body.appendChild(ta); ta.select();
       document.execCommand('copy');
       document.body.removeChild(ta);
-      showToast('Discord用にコピーしました！');
+      showToast(copiedText());
     }
   }
 
+  document.querySelectorAll('.pick-btn').forEach(function(b) { b.hidden = !canAsk(); });
   // 前の版（運営の合言葉が要った）で端末に残したものを消す
   try { localStorage.removeItem('groupToolPass'); } catch (e) { /* 使えないブラウザでは何もしない */ }
 </script>

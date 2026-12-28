@@ -44,11 +44,16 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   console.log('index.html: region / generation tags OK');
 }
 
-// グループ分け：メニューから開ける。合言葉も履歴も使わず、入力した名前をどこにも送らない
+// グループ分け：メニューから開ける。送り先は決めた所だけ。履歴は受け取らない
 {
   const group = fs.readFileSync(__dirname + '/../group.html', 'utf8');
   assert.ok(html.includes('id="groupLink" href="group.html"') && html.indexOf('id="groupLink"') < html.indexOf('id="staffLink"'));
-  assert.ok(/connect-src 'none'/.test(group) && !/fetch\(|XMLHttpRequest|sendBeacon|setItem|script\.google\.com/.test(group));
+  assert.ok(group.includes('connect-src https://script.google.com https://*.googleusercontent.com https://aplyuvydodtifivlmcio.supabase.co;'));
+  for (const name of ['APPS_SCRIPT_URL', 'LOGIN_API']) {   // index.html と同じ相手に聞く
+    const url = (t) => t.match(new RegExp(name + ' = "([^"]+)"'))[1];
+    assert.strictEqual(url(group), url(html));
+  }
+  assert.ok(!/action: '(history|reset)'/.test(group) && !/innerHTML = [^'']/.test(group));
   const fn = (name) => group.match(new RegExp('function ' + name + '\\([\\s\\S]*?\\n  \\}\\n'))[0];
   const pairs = new Function(fn('shuffle') + fn('chunkIntoPairs') + '; return n => chunkIntoPairs(shuffle(n));')();
   for (let n = 2; n <= 9; n++) {
@@ -69,6 +74,36 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     assert.strictEqual(new Set(groups.flatMap(g => g.members.map(m => m.name))).size, total);
     groups.forEach((g, i) => assert.strictEqual(g.members[0].name, 'f' + i));   // 進行役が先頭
   }
+  // GAS に聞く：ログインがあれば証明だけ、無ければ合言葉。おかしな返事・つながらないときは、くじ引きのまま
+  (async () => {
+    const code = group.slice(group.indexOf('  /* ==================== 裏側'), group.indexOf('  var results = {};'));
+    const soon = Date.now() / 1000;
+    const run = async (saved, answer) => {
+      const sent = [];
+      const fetch = async (url, o) => { const b = Object.fromEntries(o.body); sent.push([url, b]); if (answer === 'down') throw new Error('down');
+        return { json: async () => (b.action === 'renew' ? { access: 'new', accessUntil: soon + 3600 } : answer) }; };
+      const api = new Function('fetch', 'localStorage', code + '; return avoidRepeats;')(fetch, { getItem: (k) => saved[k] || null, setItem: (k, v) => { saved[k] = v; } });
+      const g = [{ members: [{ name: 'A', col: 'fasili', lead: true }, { name: 'B', col: 'attr1' }] }, { members: [{ name: 'C', col: 'fasili', lead: true }, { name: 'D', col: 'attr1' }] }];
+      const r = await api('group', g);
+      return { sent, ok: r.ok, note: r.note, got: g.map(x => x.members.map(m => m.name).join('')).join(), saved };
+    };
+    const good = { groups: [[0, 3], [2, 1]] }, pass = { memberDirectoryPass: 'p' };
+    const a = await run({ ...pass }, good);
+    assert.deepStrictEqual([a.ok, a.got], [true, 'AD,CB']);
+    assert.ok(!a.sent[0][0].includes('?'));
+    assert.deepStrictEqual(a.sent[0][1], { pass: 'p', page: 'group', action: 'arrange', kind: 'group', groups: '[[["A","lead"],["B","attr1"]],[["C","lead"],["D","attr1"]]]' });
+    const login = (until) => ({ ...pass, discordLogin: JSON.stringify({ session: 's', access: 'old', accessUntil: until }) });
+    const b = await run(login(soon + 3000), good), c = await run(login(soon - 1), good);
+    assert.deepStrictEqual([b.sent.length, b.sent[0][1].login, b.sent[0][1].pass], [1, 'old', undefined]);
+    assert.deepStrictEqual([c.sent.length, c.sent[1][1].login, JSON.parse(c.saved.discordLogin).access], [2, 'new', 'new']);
+    assert.strictEqual((await run({}, good)).sent.length, 0);   // 入っていない端末からは、名前を送らない
+    for (const bad of ['down', null, {}, { error: 'wrong_passphrase' }, { groups: [[0, 1], [2, 2]] }, { groups: [[0, 1]] }, { groups: [[0], [1, 2, 3]] }, { groups: [[0, 1], [2, 9]] }]) {
+      const x = await run({ ...pass }, bad);
+      assert.deepStrictEqual([x.ok, x.got, x.saved], [false, 'AB,CD', pass], JSON.stringify(bad));   // 合言葉も消さない
+      assert.ok(x.note);
+    }
+    console.log('group.html: asking OK');
+  })().catch((e) => { console.error(e); process.exit(1); });
   console.log('group.html: OK');
 }
 
