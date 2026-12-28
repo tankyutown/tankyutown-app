@@ -94,17 +94,17 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     const el = () => ({ value: '', textContent: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, focus() {} });
     const document = { getElementById: (id) => byId[id] || (byId[id] = el()),
       documentElement: { classList: { add() {}, remove() { log.unlocked = true; } } } };
-    const submit = new Function('document', 'localStorage', 'window', 'fetch', 'processMemberRows', 'APPS_SCRIPT_URL', 'PASS_STORAGE_KEY', 'MEMBER_CACHE_KEY',
+    const submit = new Function('document', 'localStorage', 'window', 'fetch', 'processMemberRows', 'APPS_SCRIPT_URL', 'PASS_STORAGE_KEY', 'MEMBER_CACHE_KEY', 'goHome',
       code + '; return submitPass;')(document, { setItem: (k, v) => { saved[k] = v; }, removeItem() {} }, { scrollTo() {} },
       async (url, opt) => { log.sent = [url, opt.method, String(opt.body)]; if (answer === 'down') throw new Error('down'); return { json: async () => answer }; },
-      (rows) => { log.shown = rows; }, 'https://example.com', 'pass', 'cache');
+      (rows) => { log.shown = rows; }, 'https://example.com', 'pass', 'cache', () => { log.home = true; });
     document.getElementById('passInput').value = typed;
     await submit({ preventDefault() {} });
     return { saved, ...log, error: byId.passError.textContent, busy: byId.passSubmit && byId.passSubmit.disabled };
   };
   const rows = [{ '名前': 'ざいせき' }];
   const ok = await run(rows, ' あいことば ');
-  assert.deepStrictEqual([ok.unlocked, ok.shown, ok.saved.pass, ok.error], [true, rows, 'あいことば', '']);
+  assert.deepStrictEqual([ok.unlocked, ok.shown, ok.saved.pass, ok.error, ok.home], [true, rows, 'あいことば', '', true]);
   // 合言葉は URL に付けず、本文で送る
   assert.deepStrictEqual(ok.sent, ['https://example.com', 'POST', String(new URLSearchParams({ page: 'members', pass: 'あいことば' }))]);
   for (const f of ['index.html', 'group.html', 'staff.html']) {
@@ -170,21 +170,25 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     console.log('index.html: events OK');
   }
 
-  // カレンダーの週間表示：月曜はじまり。月・年をまたいでも7日そろう。月⇔週を切り替えても、見ていた日のところが出る
+  // カレンダーの週間表示：今日から7日間。月・年をまたいでも7日そろう
   {
     const code = html.slice(html.indexOf('function shiftMonth('), html.indexOf('// 営業日の時間（その月で'));
-    const f = new Function('todayJst', 'localStorage', `let calView, calWeek, calMonth, calDay; const renderCalendar = () => {};${code}
-      return { mondayOf, weekDays, run(state, act) { ({ calView, calWeek, calMonth, calDay } = state); act({ moveCalendar, switchCalView }); return [calView, calWeek, calMonth, calDay]; } };`)(() => '2026-12-28', { setItem() {} });
-    assert.deepStrictEqual(['2026-12-28', '2027-01-03', '2027-01-04'].map(f.mondayOf), ['2026-12-28', '2026-12-28', '2027-01-04']);
-    assert.deepStrictEqual([f.weekDays('2026-12-28')[0], f.weekDays('2026-12-28')[6]], ['2026-12-28', '2027-01-03']);
-    const month = { calView: 'month', calWeek: '2026-12-28', calMonth: '2026-12', calDay: '2026-12-09' };
-    assert.strictEqual(f.run(month, a => a.switchCalView('week'))[1], '2026-12-07');
-    assert.strictEqual(f.run({ ...month, calMonth: '2027-01', calDay: '' }, a => a.switchCalView('week'))[1], '2026-12-28');
-    const week = { ...month, calView: 'week', calDay: '2026-12-28' };
-    assert.strictEqual(f.run(week, a => a.switchCalView('month'))[2], '2026-12');
-    assert.strictEqual(f.run({ ...week, calDay: '' }, a => a.switchCalView('month'))[2], '2026-12');   // 12月が4日、1月が3日
-    assert.deepStrictEqual(f.run(week, a => a.moveCalendar(1)), ['week', '2027-01-04', '2026-12', '']);
-    assert.deepStrictEqual(f.run({ ...week, calWeek: '2027-01-04' }, a => a.moveCalendar(-1)), ['week', '2026-12-28', '2026-12', '2026-12-28']);
+    const f = new Function('todayJst', `let calView, calWeek, calMonth, calDay; const renderCalendar = () => {};${code}
+      return { weekDays, dowOf, run(state, act) { ({ calView, calWeek, calMonth, calDay } = state); act({ moveCalendar, switchCalView }); return [calView, calWeek, calMonth, calDay]; } };`)(() => '2026-12-30');
+    assert.deepStrictEqual(['2026-12-28', '2027-01-02', '2027-01-03'].map(f.dowOf), [0, 5, 6]);
+    assert.deepStrictEqual([f.weekDays('2026-12-30')[0], f.weekDays('2026-12-30')[6]], ['2026-12-30', '2027-01-05']);
+    const month = { calView: 'month', calWeek: '', calMonth: '2026-12', calDay: '2026-12-09' };
+    assert.strictEqual(f.run(month, a => a.switchCalView('week'))[1], '2026-12-30');   // 今月なら、いつも今日から
+    assert.strictEqual(f.run({ ...month, calMonth: '2027-01', calDay: '2027-01-20' }, a => a.switchCalView('week'))[1], '2027-01-20');
+    assert.strictEqual(f.run({ ...month, calMonth: '2027-01', calDay: '' }, a => a.switchCalView('week'))[1], '2027-01-01');
+    const week = { calView: 'week', calWeek: '2026-12-30', calMonth: '2026-12', calDay: '2026-12-30' };
+    assert.deepStrictEqual(f.run(week, a => a.switchCalView('month')), ['month', '2026-12-30', '2026-12', '2026-12-30']);
+    assert.deepStrictEqual(f.run(week, a => a.moveCalendar(1)), ['week', '2027-01-06', '2026-12', '']);
+    assert.deepStrictEqual(f.run({ ...week, calWeek: '2027-01-06' }, a => a.moveCalendar(-1)), ['week', '2026-12-30', '2026-12', '2026-12-30']);
+    assert.strictEqual(f.run({ ...week, calWeek: '2027-01-06', calDay: '' }, a => a.switchCalView('month'))[2], '2027-01');
+    // 左がイベント。開いたときと、合言葉を入れたあとは、今月のカレンダー
+    assert.ok(html.indexOf('id="secEvents"') < html.indexOf('id="secMembers"'));
+    assert.ok(/goHome\(\);\n\}\)\(\);\n\nfetchData\(\);/.test(html) && !/"(evMode|calView)"/.test(html));
     console.log('index.html: calendar week OK');
   }
 
@@ -196,7 +200,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
       const localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } };
       await new Function('localStorage', 'askGas', 'log', `let calEvents = null, calFresh = false, calLoading = false, calMonth = '', calDay = '', calWeek = '', evMode = 'calendar', currentSection = 'events';
         const PASS_STORAGE_KEY = 'pass', MEMBER_CACHE_KEY = 'mem', CAL_CACHE_KEY = 'cal', PASS_MESSAGES = { too_many_attempts: '10分' }, sessionStorage = { setItem() {} }, location = { reload() { log.push('reload'); } };
-        const document = { getElementById: () => ({ replaceChildren: t => log.push(t) }) }, evEl = (a, b, t) => t, setHeaderCount = () => {}, todayJst = () => '2026-12-28', mondayOf = d => d;
+        const document = { getElementById: () => ({ replaceChildren: t => log.push(t) }) }, evEl = (a, b, t) => t, setHeaderCount = () => {}, todayJst = () => '2026-12-28';
         const renderCalendar = () => log.push(calEvents.map(e => e.title).join());${code}; return loadCalendar();`)(localStorage,
         async () => { log.push('ask'); if (answer === 'down') throw new Error('down'); return answer; }, log);
       return { log, store };
@@ -217,7 +221,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   // カレンダーの画像：入れる予定・折り返し・段の高さ
   {
     const cut = (a, b) => html.slice(html.indexOf(a), html.indexOf(b));
-    const code = cut('const CAL_STYLES = ', '// 前に見ていたほう') + cut('function startTime(', 'function moveCalendar(') + cut('// 営業日の時間（その月で', 'function renderCalendar(')
+    const code = cut('const CAL_STYLES = ', '// 最初の画面：今月') + cut('function startTime(', 'function moveCalendar(') + cut('// 営業日の時間（その月で', 'function renderCalendar(')
       + cut('// 画像に入れる予定と見出し', 'function drawPoster(');
     const make = (calView) => new Function('calEvents', 'calView', 'calMonth', 'calWeek', 'todayJst', code + '; return { posterData, posterWrap, posterHeights };')([
       { when: '2026-12-28T13:00', end: '2026-12-28T18:00', title: '営業日', style: '営業日' },
