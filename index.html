@@ -783,6 +783,13 @@ body { line-height: 1.75; letter-spacing: .02em; font-weight: 500; }
 .popup-tag.tag-gen { background: var(--accent-light); color: var(--tag-text); }
 .popup-tag.tag-region { background: var(--green-soft); color: var(--green); }
 .popup-tags:empty { display: none; }
+button.popup-tag { border: 1px solid transparent; font-family: inherit; font-size: 12px; line-height: 1.5; padding: 4px 11px; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+button.popup-tag:hover { border-color: currentColor; }
+button.popup-tag:focus-visible, .tag-result button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.tag-result { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 4px 0 16px; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.tag-result[hidden] { display: none; }
+.tag-result button { flex-shrink: 0; min-height: 34px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.tag-result button:hover { border-color: var(--yellow); }
 .popup { border: none; border-top: 6px solid var(--yellow); border-radius: 24px; box-shadow: 0 24px 60px rgba(60, 45, 15, .22); }
 .popup-name { font-size: 18px; }
 .popup-label { font-family: var(--font-display); color: var(--accent); letter-spacing: .09em; font-size: 11px; }
@@ -1225,6 +1232,10 @@ body.home-mode .home-view { display: grid; }
       </div>
     </div>
   </details>
+  <div class="tag-result" id="tagResult" hidden>
+    <span id="tagResultText" role="status"></span>
+    <button type="button" onclick="clearTags(); applyFilters()">✕ 絞り込みを外す</button>
+  </div>
 </div>
 
 <div class="view active" id="viewCard">
@@ -1936,14 +1947,19 @@ function matchTagFilters(m) {
   return any(activeRegions, m.regionTags) && any(activeGens, m.genTags) && any(activeTags, m.tags);
 }
 
+function clearTags() {
+  [activeTags, activeRegions, activeGens].forEach(a => a.clear());
+  updateTagButtons();
+  currentPositions = {};
+}
+
 // ヘッダーのロゴ/タイトルをクリックした際に、初期表示状態に戻す
 function resetToDefaultView() {
   // 検索欄をクリア
   document.getElementById("searchInput").value = "";
 
   // 探究タグ・活動地域タグの選択を外す
-  [activeTags, activeRegions, activeGens].forEach(a => a.clear());
-  updateTagButtons();
+  clearTags();
   document.getElementById("tagFilter").open = false;
 
   currentPositions = {};
@@ -2033,6 +2049,9 @@ function applyFilters() {
     return matchTagFilters(m) && matchSearch;
   });
   filteredMembers = sortMembers(filteredMembers);
+  const byTag = activeTags.size + activeRegions.size + activeGens.size > 0;
+  document.getElementById("tagResult").hidden = !byTag;
+  document.getElementById("tagResultText").textContent = byTag ? `${document.getElementById("tagFilterNow").textContent}：${filteredMembers.length}名` : "";
   renderCards();
   renderMap();
 }
@@ -2476,9 +2495,29 @@ function convertToPng(blob) {
 }
 
 // 詳細の名前の下に、その人に付いているタグを全部並べる（世代 → 活動地域 → 探究）。無ければ空のまま（すき間も出ない）
+// 押すと、同じタグの人の一覧を出す
 function renderPopupTags(m) {
-  const pills = (tags, kind) => tags.map(t => `<span class="popup-tag ${kind}">${escapeHtml(t)}</span>`).join("");
-  document.getElementById("pTags").innerHTML = pills(m.genTags, "tag-gen") + pills(m.regionTags, "tag-region") + pills(m.tags, "tag-interest");
+  const pills = (tags, kind, active) => tags.map(t => {
+    const b = evEl("button", "popup-tag " + kind, t);
+    b.type = "button";
+    b.setAttribute("aria-label", `「${t}」のメンバーを見る`);
+    b.onclick = () => showTagMembers(active, t);
+    return b;
+  });
+  document.getElementById("pTags").replaceChildren(...pills(m.genTags, "tag-gen", activeGens), ...pills(m.regionTags, "tag-region", activeRegions), ...pills(m.tags, "tag-interest", activeTags));
+}
+// 詳細を閉じて、そのタグの人だけのメンバー一覧（カード）を出す。前の検索と絞り込みは外す
+function showTagMembers(active, tag) {
+  // 詳細を閉じると履歴が1つ戻り、ブラウザが前のスクロール位置に戻すので、そのあとでいちばん上にする
+  if (history.state && history.state.popup) window.addEventListener("popstate", () => requestAnimationFrame(() => window.scrollTo(0, 0)), { once: true });
+  closePopup();
+  document.getElementById("searchInput").value = "";
+  document.getElementById("tagFilter").open = false;
+  clearTags();
+  toggleTag(active, tag);
+  switchTab("card");
+  openSection("members");
+  window.scrollTo(0, 0);
 }
 function openPopup(m) {
   // 画像コピーボタンの状態をリセット
@@ -3184,6 +3223,12 @@ async function loadNews() {
   try { localStorage.setItem(NEWS_CACHE_KEY, JSON.stringify(news)); } catch (e) { /* 覚えられなくても表示はできる */ }
   if (news) renderNews(); else say("今日のニュースは、まだ届いていません。");
 }
+// 今日の分がまだ無いときに、ニュースの上に出す文。昨日のものでなければ、いつのニュースかを日付で書く
+function oldNewsNote(when, today) {
+  const yesterday = new Date(Date.parse(today) - 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const day = when.slice(0, 10) === yesterday ? "昨日" : `${Number(when.slice(5, 7))}月${Number(when.slice(8, 10))}日`;
+  return `今日のニュースはまだ届いていません。${day}のニュースです。`;
+}
 function renderNews() {
   const body = evEl("div", "news-body");
   body.append(...newsBlocks(news.text));
@@ -3197,7 +3242,7 @@ function renderNews() {
     body.append(img);
   });
   const parts = [evEl("p", "home-date", eventDate(news.when))];
-  if (!isTodaysNews()) parts.push(evEl("p", "home-note", newsFresh ? "今日のニュースは、まだ届いていません。ひとつ前のニュースです。"
+  if (!isTodaysNews()) parts.push(evEl("p", "home-note", newsFresh ? oldNewsNote(news.when, todayJst())
     : newsFailed ? "最新のニュースを受け取れませんでした。前に受け取ったニュースです。" : "今日のニュースを確かめています…（出ているのは、前に受け取ったニュースです）"));
   parts.push(body);
   if (/^https:\/\/discord\.com\/channels\//.test(news.link)) {
@@ -3211,13 +3256,25 @@ function renderNews() {
 // 長いニュースはたたんで、下の「今日のイベント」が見えるようにする。たたむ高さは CSS（.news-body.folded）が、画面の大きさとお誕生日の枠に合わせて決める
 function foldNews() {
   const body = document.querySelector("#homeNews .news-body");
-  if (!body || newsOpen === news.when || body.classList.contains("folded")) return;
+  if (!body || document.getElementById("newsFold")) return;
   body.classList.add("folded");
   if (body.scrollHeight <= body.clientHeight + 40) { body.classList.remove("folded"); return; } // 少しはみ出すだけなら、たたまない
-  const more = evEl("button", "home-more", "つづきを読む");
-  more.type = "button";
-  more.onclick = () => { newsOpen = news.when; body.classList.remove("folded"); more.remove(); };
-  body.after(more);
+  const btn = evEl("button", "home-more");
+  btn.id = "newsFold";
+  btn.type = "button";
+  const show = () => {
+    const open = newsOpen === news.when;
+    body.classList.toggle("folded", !open);
+    btn.textContent = open ? "たたむ" : "つづきを読む";
+    btn.setAttribute("aria-expanded", String(open));
+  };
+  btn.onclick = () => {
+    newsOpen = newsOpen === news.when ? "" : news.when;
+    show();
+    if (!newsOpen) window.scrollTo(0, 0); // たたむボタンはニュースの終わりにあるので、いちばん上に戻す
+  };
+  show();
+  body.after(btn);
 }
 
 // Discord の書き方（見出し・太字・リンクなど）の本文 → 画面の部品。文字は必ず textContent で入れる（innerHTML は使わない）

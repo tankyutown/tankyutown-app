@@ -304,13 +304,18 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
 
   // 詳細：その人のタグを全部、世代 → 活動地域 → 探究の順に出す。タグの文字は escapeHtml を通す
   {
-    const box = {};
-    const code = html.slice(html.indexOf('function renderPopupTags(m) {'), html.indexOf('function openPopup(m) {'));
-    const draw = new Function('document', 'escapeHtml', code + '; return renderPopupTags;')({ getElementById: () => box }, (t) => t.replace(/</g, '&lt;'));
+    let shown = [];
+    const code = html.slice(html.indexOf('function renderPopupTags(m) {'), html.indexOf('// 詳細を閉じて、そのタグの人だけの'));
+    assert.ok(!code.includes('innerHTML'));
+    const pressed = [];
+    const draw = new Function('document', 'evEl', 'showTagMembers', `const activeGens = 'gen', activeRegions = 'region', activeTags = 'tag'; ${code}; return renderPopupTags;`)(
+      { getElementById: () => ({ replaceChildren: (...k) => { shown = k; } }) }, (tag, cls, text) => ({ text, setAttribute() {} }), (kind, tag) => pressed.push(kind + ':' + tag));
     draw({ genTags: ['🏫高校生'], regionTags: ['🗼東京', '🌆関東'], tags: ['宇宙', '<b>写真'] });
-    assert.deepStrictEqual([...box.innerHTML.matchAll(/>([^<]+)<\/span>/g)].map(x => x[1]), ['🏫高校生', '🗼東京', '🌆関東', '宇宙', '&lt;b>写真']);
+    assert.deepStrictEqual(shown.map(b => b.text), ['🏫高校生', '🗼東京', '🌆関東', '宇宙', '<b>写真']);
+    [0, 1, 3].forEach(i => shown[i].onclick()); // 押すと、その種類のタグで絞り込む
+    assert.deepStrictEqual(pressed, ['gen:🏫高校生', 'region:🗼東京', 'tag:宇宙']);
     draw({ genTags: [], regionTags: [], tags: [] });
-    assert.strictEqual(box.innerHTML, '');
+    assert.strictEqual(shown.length, 0);
     console.log('index.html: popup tags OK');
   }
 
@@ -433,20 +438,28 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     console.log('index.html: town news text OK');
   }
 
-  // 長いニュースだけたたむ。「つづきを読む」を押したあとは、もうたたまない
+  // 長いニュースだけたたむ。「つづきを読む」と「たたむ」は、1つのボタンが入れ替わる
   {
     const code = html.match(/function foldNews\(\) \{[\s\S]*?\n\}/)[0];
     const make = (scrollHeight) => {
-      const cls = new Set(), buttons = [];
-      const body = { scrollHeight, clientHeight: 200, classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c) }, after: b => buttons.push(b) };
-      const fold = new Function('document', 'evEl', `let newsOpen = ''; const news = { when: 'x' }; ${code}; return foldNews;`)({ querySelector: () => body }, () => ({ remove() {} }));
-      return { fold, buttons, folded: () => cls.has('folded') };
+      const cls = new Set(), log = [];
+      let btn = null;
+      const body = { scrollHeight, clientHeight: 200, after: b => { btn = b; },
+        classList: { add: c => cls.add(c), remove: c => cls.delete(c), toggle: (c, on) => (on ? cls.add(c) : cls.delete(c)) } };
+      const fold = new Function('document', 'evEl', 'window', `let newsOpen = ''; const news = { when: 'x' }; ${code}; return foldNews;`)(
+        { querySelector: () => body, getElementById: () => btn }, () => ({ setAttribute() {} }), { scrollTo: () => log.push('top') });
+      return { fold, press: () => btn.onclick(), state: () => [cls.has('folded'), btn && btn.textContent, log.length] };
     };
     const short = make(230), long = make(700);
     short.fold(); long.fold(); long.fold();
-    assert.deepStrictEqual([short.folded(), short.buttons.length, long.folded(), long.buttons.length], [false, 0, true, 1]);
-    long.buttons[0].onclick(); long.fold();
-    assert.deepStrictEqual([long.folded(), long.buttons.length], [false, 1]);
+    assert.deepStrictEqual([short.state(), long.state()], [[false, null, 0], [true, 'つづきを読む', 0]]);
+    long.press(); long.fold();
+    assert.deepStrictEqual(long.state(), [false, 'たたむ', 0]);
+    long.press();
+    assert.deepStrictEqual(long.state(), [true, 'つづきを読む', 1]); // たたんだら、いちばん上に戻る
+    const note = new Function(html.match(/function oldNewsNote\([\s\S]*?\n\}/)[0] + '; return oldNewsNote;')();
+    assert.strictEqual(note('2026-12-31T08:00', '2027-01-01'), '今日のニュースはまだ届いていません。昨日のニュースです。');
+    assert.strictEqual(note('2026-12-05T08:00', '2026-12-07'), '今日のニュースはまだ届いていません。12月5日のニュースです。');
     console.log('index.html: town news fold OK');
   }
 
