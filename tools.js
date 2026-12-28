@@ -1,0 +1,138 @@
+// 「ツール」のページ（group.html・host.html）の共通の部品。ここを変えたら、両方のページを確かめる
+function showToast(msg) {
+  var toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(function() { toast.classList.remove('show'); }, 2200);
+}
+
+function showError(msg, afterElId) {
+  var existing = document.querySelector('.error-msg');
+  if (existing) existing.remove();
+  var div = document.createElement('div');
+  div.className = 'error-msg';
+  div.textContent = msg;
+  document.getElementById(afterElId).insertAdjacentElement('afterend', div);
+  setTimeout(function() { div.remove(); }, 5000);
+}
+
+function shuffle(arr) {
+  var a = arr.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+  }
+  return a;
+}
+
+/* ==================== 裏側（GAS）とのやり取り ==================== */
+// 使えるのは、探究タウンアプリ（index.html）に入ったことのある端末。同じ合言葉・Discord ログインを使う（鍵の名前も同じ）。
+// ここでは、だめだったときも端末の合言葉やログインを消さない（消して入り直させるのは index.html の役目）
+
+var APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyCP1ANo82YhaAGYbP9kk0AWbhY5HDJVmXNUZHqnleFxDIhcWjidx9dOaoQymha6qHL/exec";
+var LOGIN_API = "https://aplyuvydodtifivlmcio.supabase.co/functions/v1/app-login";
+var ASK_TIMEOUT_MS = 20000;
+
+function kept(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+function readLogin() {
+  try { var k = JSON.parse(kept('discordLogin')); return k && k.session ? k : null; } catch (e) { return null; }
+}
+function canAsk() { return !!(readLogin() || kept('memberDirectoryPass')); }
+
+// 名前・合言葉が URL に残らないよう、本文（POST）で送る
+async function post(url, params) {
+  var res = await fetch(url, { method: 'POST', body: new URLSearchParams(params), signal: AbortSignal.timeout(ASK_TIMEOUT_MS) });
+  return res.json();
+}
+// ログインしていれば1時間の証明を（切れそうなら出し直して）、していなければ合言葉を付けて聞く。index.html の askMember と同じ
+async function ask(params) {
+  var login = readLogin();
+  if (!login) return post(APPS_SCRIPT_URL, Object.assign({ pass: kept('memberDirectoryPass') || '' }, params));
+  if (!(login.accessUntil > Date.now() / 1000 + 60)) {
+    var got = await post(LOGIN_API, { action: 'renew', session: login.session });
+    if (!got.access) return { error: got.error || 'login_expired' };
+    var now = readLogin();
+    if (!now || now.session !== login.session) return { error: 'login_expired' };   // 待っているあいだにログアウトした
+    login = Object.assign(now, { access: got.access, accessUntil: got.accessUntil });
+    localStorage.setItem('discordLogin', JSON.stringify(login));
+  }
+  return post(APPS_SCRIPT_URL, Object.assign({ login: login.access }, params));
+}
+
+/* ==================== メンバーからえらぶ ==================== */
+
+var memberNames = null;   // 探究ネーム（読みの順）
+var picking = null;       // いま開いている「えらぶ」{ used, picked, box }
+
+async function loadMemberNames() {
+  var rows = null;
+  try { rows = JSON.parse(kept('memberDirectoryCache')); } catch (e) { /* 壊れていれば聞き直す */ }
+  if (!Array.isArray(rows) || !rows.length) rows = await ask({ page: 'members' });
+  if (!Array.isArray(rows)) throw new Error('members');
+  var text = function(v) { return String(v == null ? '' : v).split(/\r?\n/)[0].trim(); };
+  return rows.map(function(r) { return { name: text(r['探究ネーム']), yomi: text(r['読み仮名']) }; })
+    .filter(function(m) { return m.name; })
+    .sort(function(a, b) { return (a.yomi || a.name).localeCompare(b.yomi || b.name, 'ja'); });
+}
+
+// えらぶ画面を開く。used：もう入れた人（出さない）。done：えらんだ名前を受け取る
+async function pickMembers(title, used, done) {
+  var box = document.createElement('dialog');
+  box.setAttribute('aria-label', title);
+  var el = function(tag, cls, text) { var e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+  var search = el('input', 'pick-search', ''), list = el('div', 'pick-list', ''), row = el('div', 'result-btns in-dialog', '');
+  var cancel = el('button', 'btn-sub', 'やめる'), ok = el('button', 'btn-main', '入れる');
+  search.type = 'search';
+  search.placeholder = '名前でさがす';
+  search.setAttribute('aria-label', '名前でさがす');
+  cancel.type = ok.type = 'button';
+  row.append(cancel, ok);
+  box.append(el('h2', '', title), search, list, row);
+  picking = { used: new Set(used), picked: new Set(), box: box };
+  search.addEventListener('input', renderPicker);
+  cancel.addEventListener('click', function() { box.close(); });
+  ok.addEventListener('click', function() { done(Array.from(picking.picked)); box.close(); });
+  box.addEventListener('close', function() { box.remove(); });
+  document.body.append(box);
+  renderPicker();
+  box.showModal();
+  if (memberNames) return;
+  try { memberNames = await loadMemberNames(); if (box.isConnected) renderPicker(); }
+  catch (e) { list.textContent = 'メンバーの一覧を読み込めませんでした。名前を手で入れてください。'; }
+}
+
+function renderPicker() {
+  var box = picking.box, picked = picking.picked, list = box.querySelector('.pick-list'), ok = box.querySelector('.btn-main');
+  var count = function() { ok.textContent = picked.size ? picked.size + '人を入れる' : '入れる'; ok.disabled = !picked.size; };
+  count();
+  if (!memberNames) { list.textContent = '読み込んでいます…'; return; }
+  var plain = function(t) { return t.normalize('NFKC').toLowerCase().replace(/\s/g, '').replace(/[ァ-ヶ]/g, function(c) { return String.fromCharCode(c.charCodeAt(0) - 96); }); };
+  var word = plain(box.querySelector('.pick-search').value);
+  var rows = memberNames.filter(function(m) { return !picking.used.has(m.name) && (plain(m.name).includes(word) || plain(m.yomi).includes(word)); });
+  list.replaceChildren.apply(list, rows.map(function(m) {
+    var row = document.createElement('label'), check = document.createElement('input'), name = document.createElement('span');
+    row.className = 'pick-row';
+    check.type = 'checkbox';
+    check.checked = picked.has(m.name);
+    check.addEventListener('change', function() { if (check.checked) picked.add(m.name); else picked.delete(m.name); count(); });
+    name.textContent = m.name;
+    row.append(check, name);
+    return row;
+  }));
+  if (!rows.length) list.textContent = 'あてはまる人がいません';
+}
+
+/* ==================== コピー ==================== */
+
+function copyToClipboard(text, message) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function() { showToast(message); }, function() { showToast('コピーできませんでした'); });
+    return;
+  }
+  var ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  document.execCommand('copy');
+  document.body.removeChild(ta);
+  showToast(message);
+}

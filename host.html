@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>進行ツール｜探究タウンアプリ</title>
+<!-- 話題ガチャ・順番くじ・進行タイマー。くじもタイマーも、この端末の中だけで動く（名前を送らない）。「えらぶ」を使うときだけ、メンバーの一覧を受け取る -->
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline'; connect-src https://script.google.com https://*.googleusercontent.com https://aplyuvydodtifivlmcio.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="images/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { /* 端末の設定に合わせる */ }</script>
+<link rel="stylesheet" href="tools.css">
+<style>
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { min-height: 40px; padding: 4px 16px; font-size: 14px; font-weight: 700; background: var(--card); border: 1px solid var(--line); border-radius: 999px; overflow-wrap: anywhere; }
+  .chip[aria-pressed="true"] { color: var(--on-yellow); background: var(--yellow); border-color: var(--yellow); }
+  .topic { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 210px; margin-top: 14px; text-align: center; border-top: 6px solid var(--yellow); }
+  .topic-text { font-size: 22px; font-weight: 700; line-height: 1.6; overflow-wrap: anywhere; }
+  .off-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .off-chip { min-height: 34px; padding: 2px 12px; font-size: 13px; font-weight: 700; color: var(--head); background: var(--glow); border: 1px solid transparent; border-radius: 999px; overflow-wrap: anywhere; }
+  .off-chip[aria-pressed="true"] { color: var(--sub); background: none; border: 1px dashed var(--line); text-decoration: line-through; }
+  .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; cursor: pointer; }
+  .check input { flex-shrink: 0; width: 20px; height: 20px; accent-color: #A95D17; }
+  .text-input { width: 100%; min-height: 44px; padding: 0 14px; font-size: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; }
+  .order { padding: 0; list-style: none; }
+  .order li { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-weight: 700; overflow-wrap: anywhere; }
+  .order .no { flex-shrink: 0; width: 30px; height: 30px; line-height: 30px; text-align: center; color: var(--on-yellow); background: var(--yellow); border-radius: 50%; }
+  .order .tag { flex-shrink: 0; max-width: 45%; }
+  .steps { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .step { display: flex; align-items: center; gap: 8px; }
+  .step .text-input:first-child { flex: 1; }
+  .step .min { flex-shrink: 0; width: 64px; padding: 0 8px; text-align: center; }
+  .step button { flex-shrink: 0; width: 40px; height: 40px; background: none; border: 1px solid var(--line); border-radius: 50%; }
+
+  .clock { margin-top: 14px; text-align: center; border-top: 6px solid var(--yellow); }
+  .clock-name { font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
+  .clock-left { font-size: clamp(64px, 23vw, 132px); font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .clock-next { min-height: 24px; color: var(--sub); overflow-wrap: anywhere; }
+  .clock-bar { height: 10px; margin: 10px 0 4px; overflow: hidden; background: var(--bg); border-radius: 999px; }
+  .clock-bar div { height: 100%; background: var(--yellow); border-radius: 999px; }
+  .clock.soon { border-color: light-dark(#D85A30, #ff9470); }
+  .clock.soon .clock-left { color: light-dark(#B3421B, #ff9470); }
+  .clock.soon .clock-bar div { background: light-dark(#D85A30, #ff9470); }
+  .clock-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+  .clock-btns .btn-main { min-height: 44px; margin: 0; font-size: 14px; }
+  /* 大きく表示：画面共有用に、時計だけを画面いっぱいに出す */
+  .clock.big { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: center; margin: 0; padding: 4vmin; border-radius: 0; border-width: 12px 0 0; }
+  .big .clock-name { font-size: clamp(24px, 7vmin, 72px); }
+  .big .clock-left { font-size: min(30vw, 46vh); }
+  .big .clock-next { font-size: clamp(16px, 4vmin, 36px); }
+  .big .clock-bar { height: 2.4vmin; }
+  .big .clock-btns { width: min(520px, 100%); margin: 3vmin auto 0; }
+  /* ほかのタブを見ているあいだも、残り時間が分かるように */
+  .mini { position: sticky; top: 8px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; margin-top: 10px; padding: 0 18px; font-weight: 700; color: var(--on-yellow); background: var(--yellow); border: 0; border-radius: 999px; box-shadow: var(--shadow); }
+  .mini span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .mini span:last-child { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main class="container">
+  <a class="back" href="./">← 探究タウンアプリにもどる</a>
+  <h1>🎤 進行ツール</h1>
+  <p class="subtitle">話題を出す・順番を決める・時間を計る。進行役の1人が動かして、画面を見せながら使います</p>
+
+  <div class="mode-tabs">
+    <button type="button" class="mode-tab active" id="tab-topic" aria-pressed="true" onclick="showTab('topic')">💬 話題</button>
+    <button type="button" class="mode-tab" id="tab-order" aria-pressed="false" onclick="showTab('order')">🔢 順番</button>
+    <button type="button" class="mode-tab" id="tab-timer" aria-pressed="false" onclick="showTab('timer')">⏱️ タイマー</button>
+  </div>
+  <button type="button" class="mini" id="mini" hidden onclick="showTab('timer')"><span id="miniName"></span><span id="miniLeft"></span></button>
+
+  <!-- 話題ガチャ -->
+  <section id="view-topic">
+    <p class="section-label">どんな話をする？</p>
+    <div class="chips" id="topicKinds"></div>
+    <div class="card topic" aria-live="polite">
+      <p class="topic-text" id="topicText">「話題を出す」を押してね</p>
+      <p class="hint" id="topicKind">答えにくいときは、パスしてもOK</p>
+    </div>
+    <button type="button" class="btn-main" onclick="nextTopic()">🎲 話題を出す</button>
+    <button type="button" class="btn-sub" id="topicCopy" style="margin-top:10px" hidden onclick="copyToClipboard('💬 ' + topicNow.text, 'コピーしました')">📋 コピー</button>
+  </section>
+
+  <!-- 順番くじ -->
+  <section id="view-order" hidden>
+    <p class="section-label">1. 参加者（1行に1人）</p>
+    <div class="groups-list" id="orderGroups"></div>
+    <button type="button" class="btn-sub" id="orderClear" style="margin-top:10px" onclick="clearGroups()">名前を消して、はじめから入れる</button>
+    <p class="section-label">2. 役割</p>
+    <div class="card">
+      <label class="check"><input type="checkbox" id="useRoles" onchange="document.getElementById('rolesBox').hidden = !this.checked">役割も決める</label>
+      <div id="rolesBox" hidden>
+        <input class="text-input" id="roles" aria-label="役割の名前" value="司会、記録、発表、タイムキーパー">
+        <p class="hint" style="margin-top:4px">「、」で区切ります。人が足りないときは、左の役割から決めます</p>
+      </div>
+    </div>
+    <button type="button" class="btn-main" id="btnOrder" onclick="drawAll()">🎲 順番を決める</button>
+    <div id="orderResult" hidden>
+      <p class="section-label">3. 結果</p>
+      <div class="result-btns">
+        <button type="button" class="btn-sub" onclick="drawAll()">🔄 もう一度</button>
+        <button type="button" class="btn-sub" onclick="copyToClipboard(orderText(orderNow), 'Discord用にコピーしました！')">📋 Discord用コピー</button>
+      </div>
+      <div class="groups-list" id="orderList"></div>
+    </div>
+  </section>
+
+  <!-- 進行タイマー -->
+  <section id="view-timer" hidden>
+    <div id="timerEdit">
+      <p class="section-label">1. 型をえらぶ</p>
+      <div class="chips" id="timerPresets"></div>
+      <p class="section-label">2. 中身と分数（変えられます）</p>
+      <div class="card">
+        <p class="hint">上から順に、自動で進みます。合計 <b id="stepTotal"></b>分</p>
+        <div class="steps" id="steps"></div>
+        <button type="button" class="btn-sub" style="margin-top:10px" onclick="addStep()">＋ 行を足す</button>
+      </div>
+      <button type="button" class="btn-main" id="btnStart" onclick="startTimer()">▶ はじめる</button>
+    </div>
+    <div id="timerRun" hidden>
+      <div class="card clock" id="clock">
+        <p class="clock-name" id="clockName"></p>
+        <p class="clock-left" id="clockLeft" role="timer"></p>
+        <div class="clock-bar"><div id="clockBar"></div></div>
+        <p class="clock-next" id="clockNext"></p>
+        <div class="clock-btns">
+          <button type="button" class="btn-main" id="btnPause" onclick="pauseOrResume()"></button>
+          <button type="button" class="btn-sub" id="btnExtend" onclick="act(extendTimer)">＋1分</button>
+          <button type="button" class="btn-sub" id="btnSkip" onclick="act(skipStep)">次へ ⏭</button>
+          <button type="button" class="btn-sub" id="btnBig" onclick="toggleBig()"></button>
+          <button type="button" class="btn-sub" id="btnSound" onclick="toggleSound()"></button>
+          <button type="button" class="btn-sub" id="btnEnd" onclick="endTimer()">おわる</button>
+        </div>
+      </div>
+    </div>
+    <p class="hint" style="margin-top:12px">残り1分と、時間になったときに音が鳴ります。スマホで画面を閉じているあいだや、マナーモードのときは、鳴らないことがあります（残り時間はずれません）</p>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="tools.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  function make(tag, cls, text) {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text != null) el.textContent = text;
+    return el;
+  }
+  function makeButton(cls, text, onclick) {
+    const b = make('button', cls, text);
+    b.type = 'button';
+    b.onclick = onclick;
+    return b;
+  }
+  // このタブの中だけの記憶。読み込み直しても続きから使え、タブを閉じると消える
+  function remember(key, value) { try { sessionStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* 覚えられなくても使える */ } }
+  function recall(key) { try { return JSON.parse(sessionStorage.getItem(key)); } catch (e) { return null; } }
+
+  const TABS = ['topic', 'order', 'timer'];
+  let tab = 'topic';
+  function showTab(name) {
+    tab = name;
+    TABS.forEach(t => {
+      $('view-' + t).hidden = t !== name;
+      $('tab-' + t).classList.toggle('active', t === name);
+      $('tab-' + t).setAttribute('aria-pressed', String(t === name));
+    });
+    renderClock();
+  }
+
+  /* ==================== 話題ガチャ ==================== */
+  // お題を足す・直すときは、ここ。学校名・家族・住んでいる所・お金など、個人情報や答えにくいことに触れないものにする
+  const TOPICS = {
+    'はじめまして': [
+      '最近、ちょっとうれしかったことは？', 'いま、いちばんハマっているものは？', '朝型？夜型？ その理由は？', '何時間でも話せることは？',
+      '最近「買ってよかった」「見てよかった」ものは？', '休みの日にしていると落ち着くことは？', '子どものころ、好きだった遊びは？',
+      '好きな食べ物を、おいしそうに紹介すると？', '探究タウンに入ったきっかけは？', '探究ネームの由来は？',
+    ],
+    '深い話': [
+      '最近、考えが変わったことは？', '「これだけは大事にしたい」と思うことは？', 'うまくいかなかったけれど、やってよかったことは？', '影響を受けた人・本・作品は？',
+      '1年前の自分に、ひとこと言うなら？', 'どんなときに「自分らしい」と感じる？', '人からほめられて、意外だったことは？',
+      '時間を忘れるのは、どんなとき？', '「ふつう」と言われて、ひっかかったことは？', '10年後も続けていたいことは？',
+    ],
+    '探究': [
+      'いま、気になっている「なぜ？」は？', '最近、調べてみておもしろかったことは？', 'まだだれにも話していない、小さな疑問は？', '1か月自由に使えたら、何を調べる？',
+      '会って話を聞いてみたいのは、どんな人？', '町を歩いていて、気になったものは？', '自分の好きなことを、だれかの役に立てるとしたら？',
+      '探究していて、行きづまったときはどうする？', 'いまの探究を、小学生に説明すると？', 'この中のだれかと一緒にやるなら、何をしてみたい？',
+    ],
+  };
+  // まだ出していないものから1つ。全部出たら、はじめに戻る（いま出ているものは続けて出さない）
+  function pickTopic(pool, used, now) {
+    let rest = pool.filter(t => !used.has(t));
+    if (!rest.length) {
+      pool.forEach(t => used.delete(t));
+      rest = pool.filter(t => t !== now);
+    }
+    const got = shuffle(rest)[0];
+    used.add(got);
+    return got;
+  }
+  let topicKind = 'はじめまして', topicNow = null;
+  const topicUsed = new Set();
+  function renderTopicKinds() {
+    $('topicKinds').replaceChildren(...[...Object.keys(TOPICS), 'ぜんぶ'].map(kind => {
+      const b = makeButton('chip', kind, () => { topicKind = kind; renderTopicKinds(); });
+      b.setAttribute('aria-pressed', String(kind === topicKind));
+      return b;
+    }));
+  }
+  function nextTopic() {
+    const pool = topicKind === 'ぜんぶ' ? Object.values(TOPICS).flat() : TOPICS[topicKind];
+    const text = pickTopic(pool, topicUsed, topicNow && topicNow.text);
+    topicNow = { text };
+    $('topicText').textContent = text;
+    $('topicCopy').hidden = false;
+  }
+
+  /* ==================== 順番くじ ==================== */
+  // [{ name: 'Aグループ', names: ['Aさん', …], off: ['お休みの人', …] }]。グループ分けから来たときは、その結果が入っている
+  let orderGroups = [], orderNow = [];
+  function readGroups() {
+    const got = recall('hostGroups');
+    const texts = list => (Array.isArray(list) ? list.filter(n => typeof n === 'string') : []);
+    const groups = (Array.isArray(got) ? got : []).filter(g => g && Array.isArray(g.names))
+      .map(g => ({ name: String(g.name || ''), names: texts(g.names), off: texts(g.off) }));
+    return groups.length ? groups : [{ name: '', names: [], off: [] }];
+  }
+  function clearGroups() {
+    orderGroups = [{ name: '', names: [], off: [] }];
+    remember('hostGroups', orderGroups);
+    $('orderResult').hidden = true;
+    renderGroups();
+  }
+  function renderGroups() {
+    $('orderClear').hidden = orderGroups.length === 1 && !orderGroups[0].names.length;
+    $('orderGroups').replaceChildren(...orderGroups.map(g => {
+      const card = make('div', 'card'), head = make('div', 'col-header'), area = make('textarea', 'col-textarea'), chips = make('div', 'off-chips');
+      const hint = make('p', 'hint', '名前を押すと、くじから抜けます（もう一度押すと戻ります）');
+      const label = g.name || '参加者';
+      head.append(make('span', 'tag c-pair', label));
+      const showChips = () => {
+        hint.hidden = !g.names.length;
+        chips.replaceChildren(...g.names.map(n => {
+          const b = makeButton('off-chip', n, () => {
+            g.off = g.off.includes(n) ? g.off.filter(x => x !== n) : [...g.off, n];
+            remember('hostGroups', orderGroups);
+            b.setAttribute('aria-pressed', String(g.off.includes(n)));
+          });
+          b.setAttribute('aria-pressed', String(g.off.includes(n)));
+          return b;
+        }));
+      };
+      const changed = () => {
+        g.names = area.value.split('\n').map(s => s.trim()).filter(Boolean);
+        g.off = g.off.filter(n => g.names.includes(n));
+        remember('hostGroups', orderGroups);
+        $('orderClear').hidden = orderGroups.length === 1 && !g.names.length;
+        showChips();
+      };
+      if (canAsk()) {
+        head.append(makeButton('pick-btn', 'えらぶ', () => pickMembers(label + 'をえらぶ', orderGroups.flatMap(x => x.names), names => {
+          area.value = [...g.names, ...names].join('\n');
+          changed();
+        })));
+      }
+      area.value = g.names.join('\n');
+      area.rows = Math.min(8, Math.max(3, g.names.length));
+      area.placeholder = '例：\nAさん\nBさん\nCさん';
+      area.setAttribute('aria-label', label + 'の名前');
+      area.oninput = changed;
+      showChips();
+      card.append(head, area, chips, hint);
+      return card;
+    }));
+  }
+  // 順番はくじ引き。役割は、順番とは別のくじで、1人に1つずつ（人が足りなければ前の役割から）
+  function drawOrder(names, roles) {
+    const list = shuffle(names).map(name => ({ name, role: '' }));
+    shuffle(list).forEach((m, i) => { m.role = roles[i] || ''; });
+    return list;
+  }
+  function drawAll() {
+    const groups = orderGroups.map(g => ({ name: g.name, names: g.names.filter(n => !g.off.includes(n)) })).filter(g => g.names.length);
+    if (!groups.length) { showError('参加者を入れてください。', 'btnOrder'); return; }
+    const same = groups.map(g => g.names.find((n, i) => g.names.indexOf(n) !== i)).find(Boolean);
+    if (same) { showError('「' + same + '」が2つあります。区別できる名前にしてください。', 'btnOrder'); return; }
+    const roles = $('useRoles').checked ? $('roles').value.split(/[、,，]/).map(s => s.trim()).filter(Boolean) : [];
+    orderNow = groups.map(g => ({ name: g.name, list: drawOrder(g.names, roles) }));
+    $('orderList').replaceChildren(...orderNow.map(g => {
+      const card = make('div', 'card'), ol = make('ol', 'order');
+      if (g.name) card.append(make('div', 'pair-members', g.name));
+      g.list.forEach((m, i) => {
+        const li = make('li');
+        li.append(make('span', 'no', i + 1), make('span', '', m.name));
+        if (m.role) li.append(make('span', 'tag c-attr4', m.role));
+        ol.append(li);
+      });
+      card.append(ol);
+      return card;
+    }));
+    $('orderResult').hidden = false;
+    $('orderResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function orderText(groups) {
+    return groups.map(g => [...(g.name ? ['【' + g.name + '】'] : ['🔢 **順番**']), ...g.list.map((m, i) => (i + 1) + '. ' + m.name + (m.role ? '（' + m.role + '）' : ''))].join('\n')).join('\n\n');
+  }
+
+  /* ==================== 進行タイマー ==================== */
+  // 型を足す・直すときは、ここ
+  const PRESETS = {
+    '1on1（30分）': [['近況', 5], ['Aさんの話', 10], ['Bさんの話', 10], ['まとめ', 5]],
+    'グループ対話（30分）': [['自己紹介', 5], ['対話', 20], ['まとめ', 5]],
+    'ワークショップ（60分）': [['説明', 5], ['1人で考える', 10], ['グループで話す', 25], ['共有', 15], ['ふりかえり', 5]],
+  };
+  const MAX_MIN = 180;
+
+  // --- 計算（画面には触らない）。時刻はミリ秒 ---
+  // t = { steps: [{ name, ms }], index, endAt（動いているとき、いまの行が終わる時刻。止めているときは null）, left（止めているときの残り）, warned }
+  // 残り時間は「終わる時刻」から出すので、ほかのアプリに移って戻っても、ずれない。index が行の数になったら、全部おわり
+  function newTimer(steps, now) { return { steps, index: 0, endAt: now + steps[0].ms, left: 0, warned: false }; }
+  function isDone(t) { return t.index >= t.steps.length; }
+  function leftMs(t, now) { return isDone(t) ? 0 : t.endAt === null ? t.left : Math.max(0, t.endAt - now); }
+  // 時間が来た行を進める。返すのは鳴らす音：'next'（次の行へ）・'end'（全部おわり）・'soon'（残り1分）・''
+  function tickTimer(t, now) {
+    let sound = '';
+    while (!isDone(t) && t.endAt !== null && now >= t.endAt) {
+      t.index += 1;
+      t.warned = false;
+      if (isDone(t)) { t.endAt = null; return 'end'; }
+      t.endAt += t.steps[t.index].ms;   // 遅れて気づいても、ずれをためない
+      sound = 'next';
+    }
+    if (!sound && !isDone(t) && t.endAt !== null && !t.warned && t.steps[t.index].ms > 60000 && t.endAt - now <= 60000) { t.warned = true; sound = 'soon'; }
+    return sound;
+  }
+  function pauseTimer(t, now) { if (!isDone(t) && t.endAt !== null) { t.left = leftMs(t, now); t.endAt = null; } }
+  function resumeTimer(t, now) { if (!isDone(t) && t.endAt === null) t.endAt = now + t.left; }
+  function extendTimer(t, now) {
+    if (isDone(t)) return;
+    if (t.endAt === null) t.left += 60000; else t.endAt += 60000;
+    if (leftMs(t, now) > 60000) t.warned = false;
+  }
+  // 次の行へ。止めているときは、止めたまま次の行の頭にする
+  function skipStep(t, now) {
+    if (isDone(t)) return;
+    const running = t.endAt !== null;
+    t.index += 1;
+    t.warned = false;
+    t.left = isDone(t) ? 0 : t.steps[t.index].ms;
+    t.endAt = running && !isDone(t) ? now + t.left : null;
+  }
+  function clockText(ms) {
+    const s = Math.ceil(ms / 1000);
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  // --- 画面 ---
+  let timer = null, soundOn = true, audio = null, wakeLock = null;
+  let steps = [];   // 編集中の行 [{ name, min }]
+
+  function usePreset(name) {
+    steps = PRESETS[name].map(([n, min]) => ({ name: n, min }));
+    remember('hostSteps', steps);
+    renderSteps();
+  }
+  function addStep() { steps.push({ name: '', min: 5 }); remember('hostSteps', steps); renderSteps(); }
+  const validMin = m => Number.isInteger(m) && m >= 1 && m <= MAX_MIN;
+  function showTotal() { $('stepTotal').textContent = steps.reduce((n, s) => n + (validMin(s.min) ? s.min : 0), 0); }
+  function renderSteps() {
+    $('steps').replaceChildren(...steps.map((s, i) => {
+      const row = make('div', 'step'), name = make('input', 'text-input'), min = make('input', 'text-input min');
+      name.value = s.name;
+      name.placeholder = 'すること';
+      name.setAttribute('aria-label', (i + 1) + '行目の、すること');
+      name.oninput = () => { s.name = name.value; remember('hostSteps', steps); };
+      min.type = 'number';
+      min.min = 1;
+      min.max = MAX_MIN;
+      min.inputMode = 'numeric';
+      min.value = s.min;
+      min.setAttribute('aria-label', (i + 1) + '行目の分数');
+      min.oninput = () => { s.min = Number(min.value); remember('hostSteps', steps); showTotal(); };
+      const del = makeButton('', '✕', () => { steps.splice(i, 1); remember('hostSteps', steps); renderSteps(); });
+      del.setAttribute('aria-label', (i + 1) + '行目を消す');
+      del.disabled = steps.length === 1;
+      row.append(name, min, make('span', 'hint', '分'), del);
+      return row;
+    }));
+    showTotal();
+  }
+
+  function startTimer() {
+    if (steps.some(s => !validMin(s.min))) { showError('分数は、1〜' + MAX_MIN + 'の数字で入れてください。', 'btnStart'); return; }
+    wakeAudio();
+    timer = newTimer(steps.map((s, i) => ({ name: s.name.trim() || (i + 1) + 'つめ', ms: s.min * 60000 })), Date.now());
+    timerChanged();
+    window.scrollTo(0, 0);
+  }
+  function act(change) { change(timer, Date.now()); timerChanged(); }
+  function pauseOrResume() {
+    if (isDone(timer)) { startTimer(); return; }
+    act(timer.endAt === null ? resumeTimer : pauseTimer);
+  }
+  function endTimer() {
+    if (!isDone(timer) && !confirm('タイマーをおわりにしますか？')) return;
+    if ($('clock').classList.contains('big')) toggleBig();
+    timer = null;
+    timerChanged();
+  }
+  function timerChanged() { remember('hostTimer', timer); keepAwake(); renderClock(); }
+
+  function renderClock() {
+    $('timerEdit').hidden = !!timer;
+    $('timerRun').hidden = !timer;
+    $('mini').hidden = !timer || tab === 'timer';
+    if (!timer) return;
+    const now = Date.now(), done = isDone(timer), left = leftMs(timer, now), step = timer.steps[timer.index], next = timer.steps[timer.index + 1];
+    const name = done ? 'おつかれさまでした！' : step.name;
+    $('clockName').textContent = name;
+    $('clockLeft').textContent = clockText(left);
+    $('clockBar').style.width = done ? '0' : Math.min(100, left / step.ms * 100) + '%';
+    $('clockNext').textContent = done ? '' : (timer.endAt === null ? '⏸ 止めています　' : '') + (next ? '次：' + next.name + '（' + next.ms / 60000 + '分）' : 'これで最後です');
+    $('clock').classList.toggle('soon', !done && left <= 60000);
+    $('btnPause').textContent = done ? '↻ もう一度' : timer.endAt === null ? '▶ つづける' : '⏸ 止める';
+    $('btnExtend').disabled = $('btnSkip').disabled = done;
+    $('btnBig').textContent = $('clock').classList.contains('big') ? '小さくする' : '⛶ 大きく';
+    $('btnSound').textContent = soundOn ? '🔔 音あり' : '🔕 音なし';
+    $('miniName').textContent = '⏱️ ' + (done ? '時間になりました' : (timer.endAt === null ? '⏸ ' : '') + step.name);
+    $('miniLeft').textContent = clockText(left);
+  }
+  function tick() {
+    if (!timer) return;
+    const sound = tickTimer(timer, Date.now());
+    if (sound) { play(sound); timerChanged(); } else renderClock();
+  }
+
+  // 音。ブラウザは、画面を押したあとでないと音を出せない
+  function wakeAudio() {
+    try {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!audio && Audio) audio = new Audio();
+      if (audio && audio.state !== 'running') audio.resume().catch(() => {});
+    } catch (e) { /* 音が出せなくても、時計は動く */ }
+  }
+  function play(kind) {
+    if (!soundOn || !audio || audio.state !== 'running') return;
+    ({ soon: [660], next: [784, 1047], end: [784, 988, 1175, 1568] })[kind].forEach((hz, i) => {
+      const at = audio.currentTime + i * 0.28, osc = audio.createOscillator(), vol = audio.createGain();
+      osc.frequency.value = hz;
+      vol.gain.setValueAtTime(0.0001, at);
+      vol.gain.exponentialRampToValueAtTime(0.3, at + 0.02);
+      vol.gain.exponentialRampToValueAtTime(0.0001, at + 0.6);
+      osc.connect(vol).connect(audio.destination);
+      osc.start(at);
+      osc.stop(at + 0.65);
+    });
+  }
+  function toggleSound() { soundOn = !soundOn; if (soundOn) { wakeAudio(); play('soon'); } renderClock(); }
+
+  // 動いているあいだは、画面が消えないようにする（使えない機種では何もしない）
+  async function keepAwake() {
+    const want = !!timer && !isDone(timer) && timer.endAt !== null && !document.hidden;
+    try {
+      if (want && !wakeLock && navigator.wakeLock) {
+        const lock = wakeLock = await navigator.wakeLock.request('screen');
+        lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; });
+        if (!timer || timer.endAt === null) lock.release();   // 待っているあいだに止まった
+      } else if (!want && wakeLock) await wakeLock.release();
+    } catch (e) { wakeLock = null; }
+  }
+
+  function toggleBig() {
+    const big = $('clock').classList.toggle('big');
+    if (big && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});   // iPhone は画面いっぱいにできないので、ページの中だけで大きくする
+    if (!big && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    renderClock();
+  }
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { $('clock').classList.remove('big'); renderClock(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('clock').classList.contains('big')) toggleBig(); });
+  document.addEventListener('visibilitychange', () => { tick(); keepAwake(); });
+  document.addEventListener('click', () => { if (timer) wakeAudio(); });   // 読み込み直したあとも、どこかを押せば音が出る
+
+  /* ==================== はじめ ==================== */
+  $('timerPresets').replaceChildren(...Object.keys(PRESETS).map(name => makeButton('chip', name, () => usePreset(name))));
+  renderTopicKinds();
+  orderGroups = readGroups();
+  renderGroups();
+  const savedSteps = recall('hostSteps');
+  if (Array.isArray(savedSteps) && savedSteps.length) { steps = savedSteps; renderSteps(); } else usePreset('グループ対話（30分）');
+  timer = recall('hostTimer');
+  showTab(timer ? 'timer' : orderGroups.some(g => g.names.length) ? 'order' : 'topic');
+  tick();
+  keepAwake();
+  setInterval(tick, 250);
+</script>
+</body>
+</html>

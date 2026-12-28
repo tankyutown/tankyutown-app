@@ -10,96 +10,7 @@
 <link rel="icon" type="image/png" href="images/favicon.png">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
 <script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { /* 端末の設定に合わせる */ }</script>
-<style>
-  /* 色・角の丸み・文字は、探究タウンアプリ（index.html）にそろえる */
-  :root {
-    color-scheme: light dark;
-    --bg: light-dark(#FFFDF8, #1E1800); --card: light-dark(#fff, #2A2200); --line: light-dark(#EEE6D5, #4a3e10);
-    --ink: light-dark(#505050, #F5E8C0); --sub: light-dark(#756b5a, #c9ad63); --glow: light-dark(#FFF6CC, #2E2600);
-    --head: light-dark(#A95D17, #F5C518); --blue: light-dark(#306AA7, #8DB8E0); --yellow: light-dark(#F8CA3F, #E8B820); --on-yellow: #3D3420;
-    --shadow: 0 10px 26px light-dark(rgb(119 91 38 / .10), transparent);
-  }
-  :root[data-theme="light"] { color-scheme: light; }
-  :root[data-theme="dark"] { color-scheme: dark; }
-  * { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; -webkit-tap-highlight-color: transparent; }
-  body { min-height: 100vh; padding: 12px 16px 64px; color: var(--ink); background: linear-gradient(var(--glow), var(--bg) 340px) no-repeat var(--bg);
-    font: 500 15px/1.6 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', sans-serif; }
-  button, input, textarea { font: inherit; color: inherit; }
-  button { cursor: pointer; touch-action: manipulation; }
-  button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
-  .container { max-width: 640px; margin: 0 auto; }
-  .back { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; font-weight: 700; color: var(--head); text-decoration: none; }
-  h1 { margin: 4px 0 2px; font-size: 22px; line-height: 1.4; }
-  .subtitle { margin-bottom: 16px; font-size: 13px; color: var(--sub); }
-  .section-label { margin: 22px 0 8px; font-size: 14px; font-weight: 700; color: var(--head); }
-  .hint { font-size: 12px; color: var(--sub); }
-
-  .mode-tabs { display: flex; gap: 4px; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); }
-  .mode-tab { flex: 1; min-height: 42px; padding: 0 6px; font-size: 14px; font-weight: 700; color: var(--sub); background: none; border: 0; border-radius: 999px; }
-  .mode-tab.active { background: var(--yellow); color: var(--on-yellow); }
-
-  .cols-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .card { padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); }
-  .cols-grid .wide { grid-column: 1 / -1; }
-  .col-header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-  /* 役割・属性の色。--c は文字、--b は背景 */
-  .c-fasili { --c: light-dark(#085041, #8fe0c4); --b: light-dark(#E1F5EE, #17392d); }
-  .c-attr1 { --c: light-dark(#3C3489, #c5bfff); --b: light-dark(#EEEDFE, #2c2850); }
-  .c-attr2 { --c: light-dark(#993C1D, #ffb79c); --b: light-dark(#FAECE7, #47261a); }
-  .c-attr3 { --c: light-dark(#723150, #ffb3d0); --b: light-dark(#FBEAF0, #45202f); }
-  .c-attr4 { --c: light-dark(#185FA5, #a4cdf5); --b: light-dark(#E6F1FB, #1b3149); }
-  .c-pair { --c: light-dark(#7A5500, #F0D060); --b: light-dark(#FFF6CC, #463a08); }
-  .tag { display: inline-block; max-width: 100%; padding: 1px 10px; border-radius: 999px; background: var(--b); color: var(--c); font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
-  .label-input { flex: 1 1 70px; min-height: 30px; padding: 0 4px; font-size: 16px; background: none; border: 0; border-bottom: 1px dashed var(--line); border-radius: 0; }
-  .col-textarea { display: block; width: 100%; min-height: 84px; padding: 10px 12px; font-size: 16px; line-height: 1.6; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; resize: vertical; }
-  .tags-preview { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-  ::placeholder { color: var(--sub); opacity: .7; }
-
-  .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 700; }
-  .setting-row .hint { font-weight: 500; }
-  .num-ctrl { display: flex; align-items: center; gap: 8px; }
-  .num-btn { flex-shrink: 0; width: 44px; height: 44px; font-size: 20px; background: var(--bg); border: 1px solid var(--line); border-radius: 50%; }
-  .num-val { min-width: 28px; font-size: 20px; font-weight: 700; text-align: center; }
-
-  .btn-main, .btn-sub { display: block; width: 100%; min-height: 50px; margin-top: 14px; font-weight: 700; border-radius: 999px; }
-  .btn-main { font-size: 16px; color: var(--on-yellow); background: var(--yellow); border: 0; }
-  .btn-sub { min-height: 44px; margin: 0; font-size: 14px; background: var(--card); border: 1px solid var(--line); }
-  .result-btns { display: flex; gap: 8px; margin-bottom: 10px; }
-
-  .groups-list { display: flex; flex-direction: column; gap: 10px; }
-  .group-name-input { display: block; width: 100%; padding: 2px 0; font-size: 17px; font-weight: 700; background: none; border: 0; border-bottom: 1px dashed var(--line); border-radius: 0; }
-  .group-vc-row { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
-  .group-vc-row:last-child { margin-bottom: 0; }
-  .vc-label { font-size: 13px; color: var(--sub); white-space: nowrap; }
-  .vc-input { flex: 1; min-height: 40px; padding: 0 12px; font-size: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; }
-  .group-member { display: flex; align-items: center; gap: 8px; padding: 3px 0; overflow-wrap: anywhere; }
-  .group-member .tag { flex-shrink: 0; max-width: 45%; }
-  .pair-members { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
-
-  .pick-btn { min-height: 36px; margin-left: auto; padding: 0 14px; font-size: 13px; font-weight: 700; color: var(--head); background: var(--glow); border: 1px solid var(--line); border-radius: 999px; }
-  .note { margin: 0 4px 10px; font-size: 13px; color: var(--sub); }
-  .decide { margin-top: 12px; }
-  .btn-main:disabled, .btn-sub:disabled { opacity: .55; cursor: default; }
-
-  dialog { width: min(440px, calc(100vw - 24px)); max-height: min(640px, calc(100dvh - 24px)); margin: auto; padding: 16px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 26px; }
-  dialog[open] { display: flex; flex-direction: column; gap: 10px; }
-  dialog::backdrop { background: rgb(0 0 0 / .45); }
-  dialog h2 { font-size: 17px; color: var(--head); }
-  #pick-search { width: 100%; min-height: 44px; padding: 0 16px; font-size: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; }
-  #pick-list { flex: 1; min-height: 120px; overflow: auto; border: 1px solid var(--line); border-radius: 16px; }
-  .pick-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 14px; overflow-wrap: anywhere; cursor: pointer; }
-  .pick-row + .pick-row { border-top: 1px solid var(--line); }
-  .pick-row input { flex-shrink: 0; width: 20px; height: 20px; accent-color: #A95D17; }
-  .result-btns.in-dialog { margin: 0; }
-  .in-dialog .btn-main { min-height: 44px; margin: 0; font-size: 14px; }
-
-  .toast { position: fixed; bottom: 28px; left: 50%; padding: 9px 22px; font-size: 13px; font-weight: 700; white-space: nowrap; color: var(--bg); background: var(--ink);
-    border-radius: 999px; opacity: 0; transform: translate(-50%, 16px); transition: opacity .2s, transform .2s; pointer-events: none; }
-  .toast.show { opacity: 1; transform: translate(-50%, 0); }
-  .error-msg { margin-top: 10px; padding: 12px 16px; font-size: 14px; border-radius: 16px; color: light-dark(#B3261E, #FFB4A9); background: light-dark(#FCEBEB, #45201b); }
-  [hidden] { display: none !important; }
-  @media (max-width: 420px) { .cols-grid { grid-template-columns: minmax(0, 1fr); } }
-</style>
+<link rel="stylesheet" href="tools.css">
 </head>
 <body>
 <main class="container">
@@ -187,6 +98,7 @@
         <button type="button" class="btn-main" id="btn-decide-group" onclick="decide('group')">✅ この組み合わせで決定</button>
         <p class="hint" style="margin-top:6px">決定すると名前を記録し、次から同じ組み合わせを避けます（6か月）。試しに分けただけなら、押さなくて大丈夫です</p>
       </div>
+      <button type="button" class="btn-sub to-host" onclick="toHost('group')">🎤 このグループで進行ツールへ</button>
     </div>
   </div>
 
@@ -216,23 +128,14 @@
         <button type="button" class="btn-main" id="btn-decide-pair" onclick="decide('pair')">✅ この組み合わせで決定</button>
         <p class="hint" style="margin-top:6px">決定すると名前を記録し、次から同じ組み合わせを避けます（6か月）。試しに分けただけなら、押さなくて大丈夫です</p>
       </div>
+      <button type="button" class="btn-sub to-host" onclick="toHost('pair')">🎤 このペアで進行ツールへ</button>
     </div>
   </div>
 </main>
 
-<!-- メンバーからえらぶ -->
-<dialog id="picker" aria-labelledby="pick-title">
-  <h2 id="pick-title"></h2>
-  <input type="search" id="pick-search" placeholder="名前でさがす" aria-label="名前でさがす" oninput="renderPicker()">
-  <div id="pick-list"></div>
-  <div class="result-btns in-dialog">
-    <button type="button" class="btn-sub" onclick="document.getElementById('picker').close()">やめる</button>
-    <button type="button" class="btn-main" id="pick-ok" onclick="addPicked()">入れる</button>
-  </div>
-</dialog>
-
 <div class="toast" id="toast" role="status"></div>
 
+<script src="tools.js"></script>
 <script>
   /* ==================== 共通 ==================== */
 
@@ -247,66 +150,6 @@
   function getNamesFromTextarea(elId) {
     var val = document.getElementById(elId).value;
     return val.split('\n').map(function(s){ return s.trim(); }).filter(function(s){ return s !== ''; });
-  }
-
-  function showToast(msg) {
-    var toast = document.getElementById('toast');
-    toast.textContent = msg;
-    toast.classList.add('show');
-    setTimeout(function() { toast.classList.remove('show'); }, 2200);
-  }
-
-  function showError(msg, afterElId) {
-    var existing = document.querySelector('.error-msg');
-    if (existing) existing.remove();
-    var div = document.createElement('div');
-    div.className = 'error-msg';
-    div.textContent = msg;
-    document.getElementById(afterElId).insertAdjacentElement('afterend', div);
-    setTimeout(function() { div.remove(); }, 5000);
-  }
-
-  function shuffle(arr) {
-    var a = arr.slice();
-    for (var i = a.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
-    }
-    return a;
-  }
-
-  /* ==================== 裏側（GAS）とのやり取り ==================== */
-  // 使えるのは、探究タウンアプリ（index.html）に入ったことのある端末。同じ合言葉・Discord ログインを使う（鍵の名前も同じ）。
-  // ここでは、だめだったときも端末の合言葉やログインを消さない（消して入り直させるのは index.html の役目）
-
-  var APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyCP1ANo82YhaAGYbP9kk0AWbhY5HDJVmXNUZHqnleFxDIhcWjidx9dOaoQymha6qHL/exec";
-  var LOGIN_API = "https://aplyuvydodtifivlmcio.supabase.co/functions/v1/app-login";
-  var ASK_TIMEOUT_MS = 20000;
-
-  function kept(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
-  function readLogin() {
-    try { var k = JSON.parse(kept('discordLogin')); return k && k.session ? k : null; } catch (e) { return null; }
-  }
-  function canAsk() { return !!(readLogin() || kept('memberDirectoryPass')); }
-
-  // 名前・合言葉が URL に残らないよう、本文（POST）で送る
-  async function post(url, params) {
-    var res = await fetch(url, { method: 'POST', body: new URLSearchParams(params), signal: AbortSignal.timeout(ASK_TIMEOUT_MS) });
-    return res.json();
-  }
-  // ログインしていれば1時間の証明を（切れそうなら出し直して）、していなければ合言葉を付けて聞く。index.html の askMember と同じ
-  async function ask(params) {
-    var login = readLogin();
-    if (!login) return post(APPS_SCRIPT_URL, Object.assign({ pass: kept('memberDirectoryPass') || '' }, params));
-    if (!(login.accessUntil > Date.now() / 1000 + 60)) {
-      var got = await post(LOGIN_API, { action: 'renew', session: login.session });
-      if (!got.access) return { error: got.error || 'login_expired' };
-      var now = readLogin();
-      if (!now || now.session !== login.session) return { error: 'login_expired' };   // 待っているあいだにログアウトした
-      login = Object.assign(now, { access: got.access, accessUntil: got.accessUntil });
-      localStorage.setItem('discordLogin', JSON.stringify(login));
-    }
-    return post(APPS_SCRIPT_URL, Object.assign({ login: login.access }, params));
   }
 
   // くじ引きで分けた groups（[{ members: [{ name, col }] }]）を GAS に送り、前と同じ組み合わせが少なくなるように入れ替えてもらう。
@@ -378,66 +221,21 @@
     return names.find(function(n) { var k = n.normalize('NFKC').replace(/\s+/g, ''); if (seen.has(k)) return true; seen.add(k); return false; });
   }
 
-  /* ==================== メンバーからえらぶ ==================== */
-
-  var memberNames = null;   // 探究ネーム（読みの順）
-  var pickKey = '', picked = new Set();
-
-  async function loadMemberNames() {
-    var rows = null;
-    try { rows = JSON.parse(kept('memberDirectoryCache')); } catch (e) { /* 壊れていれば聞き直す */ }
-    if (!Array.isArray(rows) || !rows.length) rows = await ask({ page: 'members' });
-    if (!Array.isArray(rows)) throw new Error('members');
-    var text = function(v) { return String(v == null ? '' : v).split(/\r?\n/)[0].trim(); };
-    return rows.map(function(r) { return { name: text(r['探究ネーム']), yomi: text(r['読み仮名']) }; })
-      .filter(function(m) { return m.name; })
-      .sort(function(a, b) { return (a.yomi || a.name).localeCompare(b.yomi || b.name, 'ja'); });
+  function openPicker(key, label) {
+    pickMembers(label + 'をえらぶ', (key === 'pair' ? ['pair'] : ['fasili', 'attr1', 'attr2', 'attr3', 'attr4']).flatMap(getNames), function(names) {
+      document.getElementById('input-' + key).value = getNames(key).concat(names).join('\n');
+      updatePreview(key);
+    });
   }
 
-  async function openPicker(key, label) {
-    pickKey = key;
-    picked = new Set();
-    document.getElementById('pick-title').textContent = label + 'をえらぶ';
-    document.getElementById('pick-search').value = '';
-    renderPicker();
-    document.getElementById('picker').showModal();
-    if (memberNames) return;
-    try { memberNames = await loadMemberNames(); renderPicker(); }
-    catch (e) { document.getElementById('pick-list').textContent = 'メンバーの一覧を読み込めませんでした。名前を手で入れてください。'; }
-  }
-
-  function renderPicker() {
-    var list = document.getElementById('pick-list');
-    document.getElementById('pick-ok').textContent = picked.size ? picked.size + '人を入れる' : '入れる';
-    document.getElementById('pick-ok').disabled = !picked.size;
-    if (!memberNames) { list.textContent = '読み込んでいます…'; return; }
-    // もう入れた人は出さない
-    var used = new Set((pickKey === 'pair' ? ['pair'] : ['fasili', 'attr1', 'attr2', 'attr3', 'attr4']).flatMap(getNames));
-    var plain = function(t) { return t.normalize('NFKC').toLowerCase().replace(/\s/g, '').replace(/[ァ-ヶ]/g, function(c) { return String.fromCharCode(c.charCodeAt(0) - 96); }); };
-    var word = plain(document.getElementById('pick-search').value);
-    var rows = memberNames.filter(function(m) { return !used.has(m.name) && (plain(m.name).includes(word) || plain(m.yomi).includes(word)); });
-    list.replaceChildren.apply(list, rows.map(function(m) {
-      var row = document.createElement('label'), box = document.createElement('input'), name = document.createElement('span');
-      row.className = 'pick-row';
-      box.type = 'checkbox';
-      box.checked = picked.has(m.name);
-      box.addEventListener('change', function() {
-        if (box.checked) picked.add(m.name); else picked.delete(m.name);
-        document.getElementById('pick-ok').textContent = picked.size ? picked.size + '人を入れる' : '入れる';
-        document.getElementById('pick-ok').disabled = !picked.size;
-      });
-      name.textContent = m.name;
-      row.append(box, name);
-      return row;
-    }));
-    if (!rows.length) list.textContent = 'あてはまる人がいません';
-  }
-
-  function addPicked() {
-    var area = document.getElementById('input-' + pickKey);
-    area.value = getNames(pickKey).concat(Array.from(picked)).join('\n');
-    updatePreview(pickKey);
-    document.getElementById('picker').close();
+  // 結果を、進行ツール（話題・順番・タイマー）に渡して開く。URL には付けず、このタブの中だけの記憶に置く
+  function toHost(kind) {
+    if (!results[kind].saved && !confirm('まだ「この組み合わせで決定」を押していません。\n記録しないまま、進行ツールに進みますか？')) return;
+    var groups = kind === 'group'
+      ? currentGroups.map(function(g) { return { name: g.vc.trim() || g.name, names: g.members.map(function(m) { return m.name; }) }; })
+      : currentPairs.map(function(p, i) { return { name: p.vc.trim() || 'ペア' + (i + 1), names: p.members }; });
+    try { sessionStorage.setItem('hostGroups', JSON.stringify(groups)); } catch (e) { /* 渡せなくても、手で入れれば使える */ }
+    location.href = 'host.html';
   }
 
   /* ==================== グループ分け ==================== */
@@ -586,7 +384,7 @@
       lines.push('');
     });
     var text = lines.join('\n').trimEnd();
-    copyToClipboard(text);
+    copyToClipboard(text, copiedText());
   }
 
   /* ==================== ランダム1on1 ==================== */
@@ -661,7 +459,7 @@
       });
       lines.push('');
     });
-    copyToClipboard(lines.join('\n').trimEnd());
+    copyToClipboard(lines.join('\n').trimEnd(), copiedText());
   }
 
   /* ==================== コピー共通 ==================== */
@@ -669,19 +467,6 @@
   function copiedText() {
     var now = results[document.getElementById('mode-pair').hidden ? 'group' : 'pair'];
     return now && !now.saved ? 'コピーしました。「決定」も押してね' : 'Discord用にコピーしました！';
-  }
-
-  function copyToClipboard(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function() { showToast(copiedText()); });
-    } else {
-      var ta = document.createElement('textarea');
-      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      showToast(copiedText());
-    }
   }
 
   document.querySelectorAll('.pick-btn').forEach(function(b) { b.hidden = !canAsk(); });
