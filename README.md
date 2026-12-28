@@ -9,8 +9,7 @@
 | `group.html` | 運営用の「グループ分け／ランダム1on1」ツール（https://tankyutown.github.io/tankyutown-app/group.html ）。メンバー向けのページからはリンクしない |
 | `staff.html` | 運営用の統計サイト（https://tankyutown.github.io/tankyutown-app/staff.html ）。`index.html` の右上のメニュー（三本線）の「運営用」から開ける |
 | `stats.html` | `staff.html` の前の住所。開くと `staff.html` に移るだけ（前のブックマーク用） |
-| `gas/member_directory.gs` | データを渡す GAS（Apps Script のファイル `member_directory`）の**控え**。変えたら Apps Script に貼り替える |
-| `tests/member_directory.test.js` | GAS の処理の確認（`node tests/member_directory.test.js`） |
+| `tests/page.test.js` | ページの確認（`node tests/page.test.js`） |
 | `vendor/qrcode.js` | QRコードを作る部品（qrcode-generator 2.0.4、MITライセンス）。もらったまま置いているので、書き換えない |
 | `images/` | 左上のアイコン（Qたん）、タブのアイコン、iPhone の「ホーム画面に追加」のアイコン（探究タウンアプリだけ。`apple-touch-icon.png` は白い背景、`apple-touch-icon-dark.png` は黒い背景で、端末がダークのときに使う。追加したときの設定で決まり、後から自動では変わらない。180×180）。Googleドライブの画像に頼らず、リポジトリに置く |
 | `app.webmanifest` | スマホの「ホーム画面に追加」で、アプリのように開くための設定（名前（`name`）は「探究タウンアプリ」、アイコンの下に出る短い名前（`short_name`）は、途中で切れないよう「探究タウン」・開き方・Android のアイコン `images/app-icon-*.png`。`maskable` は機種ごとに丸や四角に切り抜かれるので余白が広い）。iPhone のアイコンは `apple-touch-icon` のほうが使われる |
@@ -40,14 +39,14 @@
 - **まちがいの制限** … 10分のあいだに、ちがう言葉を30通り試されたら、その10分が終わるまで正しい合言葉でも受け付けない（`PASS_GUARD_LIMIT`。運営アラートに知らせる）。
   だれが試したかは GAS から分からないので、全員に効く。合言葉は3つ（このアプリ・グループ分け・統計サイト）を別々に数える。前に開いた端末では、覚えているメンバー一覧はそのまま見られる。
 - 合言葉は URL に付けず、POST（本文）で送る。GAS は前の版のページのために、GET も受け取る。
-- ページからの問い合わせは `gas/member_directory.gs` の `doGet(e)`・`doPost(e)` が受け取る。この Apps Script のプロジェクトの `doGet`・`doPost` はここだけ（ほかのファイルに書かない）。`page=group` は運営ツール（tankyutown/Tankyutown の `gas/town_tools.gs`）に、`page=oneonone` は1on1のお誘いツール（同じく `gas/one_on_one.gs`）に、`page=stats` は統計サイト（同じく `gas/stats.gs`）に回す。
+- ページからの問い合わせは tankyutown/Tankyutown の `gas/member_directory.gs` の `doGet(e)`・`doPost(e)` が受け取る。この Apps Script のプロジェクトの `doGet`・`doPost` はここだけ（ほかのファイルに書かない）。`page=group` は運営ツール（tankyutown/Tankyutown の `gas/town_tools.gs`）に、`page=oneonone` は1on1のお誘いツール（同じく `gas/one_on_one.gs`）に、`page=stats` は統計サイト（同じく `gas/stats.gs`）に回す。
 - 合言葉は全角・半角、前後の空白の違いを区別しない。違うときは、総当たりを遅らせるため1.5秒待ってから返す。
 
 ## 直すとき
 
 - **見た目の雰囲気** … 丸い文字（Zen Maru Gothic）・大きめの角の丸み・淡い黄色とクリーム色・やわらかい影でそろえる（角ばった見た目にしない）。色と角の丸みは `index.html` の先頭の変数（`:root`）、細かい上書きは `<style>` の最後の「まるく、やわらかい雰囲気にするための上書き」にある。雰囲気を直すときは、カードなどの大きさ・並び方は変えない。
 - **誕生日** … GAS が月日だけ（例：1月2日）にして渡す（`birthdayMonthDay`）。生まれた年はページのデータに入れない。空欄・読めない書き方は空にして渡し、ページには「非公開」と出る。
-- **表示する項目を足す** … `index.html` の `FIELD_MAP` と、`gas/member_directory.gs` の `PUBLIC_COLUMNS` の両方に足す。
+- **表示する項目を足す** … `index.html` の `FIELD_MAP`・`tests/page.test.js` の `PUBLIC_COLUMNS` と、GAS の `PUBLIC_COLUMNS` に足す。
 - **タグの絞り込み** … 検索欄の下の「タグで絞り込む」。開いたときはいつも閉じていて、押すと「活動地域タグ」「世代タグ」「探究タグ」が出る（名前はシートの見出しと同じ）。いくつでも選べて、もう一度押すと外れる（左上のロゴを押すと全部外れる）。同じ種類の中は「どれか1つでも付いている人」、種類が違うものは「両方にあてはまる人」を出す（`matchTagFilters`）。何も選んでいなければ全員を表示する。選んでいるタグは、閉じていても見出しに出る。
 - **活動地域タグ** … 探究者DBの同じ名前の列（例：🗼東京、🌆関東）をそのまま使う（Discordのメンバールームのタグと同じ列）。「、」で区切り、絵文字は省略してもよい。「なし」の人はどの地域にも入らない。並び順と絵文字は `index.html` の `REGION_TAGS`（tankyutown/Tankyutown の `member_room/member_room_tags.py` の `TAGS` と同じ）。都道府県は、検索欄に入れて探す（「主な活動地域」列を見る）。
 - **開いたときの表示** … 初めての端末では、カード表示・入会順（新しい順）。次からは、その端末で最後に使ったカード／マップと並び順で開く。検索とタグの絞り込みは覚えない。
@@ -69,9 +68,9 @@
 - **人に見せる用の画面（QRコード）** … 「QRコードを表示」を押すと、画面いっぱいに出る。メンバー以外の人に見せることもあるので、**探究ネーム・探究タグ・QRコードだけ**にする（本名・写真・世代・誕生日は足さない）。QRコードは `thread_url` からその端末の中で作る（画像の保存や作り直しは要らない。リンクを外部のQR作成サービスに送らない）。ダークモードでも白地に黒のまま（読み取れなくなるため）。
 - **スマホのカード** … 幅600px以下では、横に2人ずつ並べ、カードの中は左にアイコン、右に探究ネーム・本名・世代タグを中央ぞろえで並べる（探究タグは出さない。詳細のポップアップで見られる）。
 - **スマホのポップアップ** … 幅600px以下では画面の下から出し、高さを画面の78%までにして、上に暗い余白を必ず残す（そこをタップすると閉じる）。閉じるボタンはスクロールしても右上に残る。スマホの「戻る」やEscキーでも閉じる。いちばん上まで戻っているときは、下にフリックしても閉じる（`setUpPopupSwipe`。途中まで読み進めているときは、ふつうのスクロールになる）。
-- **休会・退会の印を変える** … `gas/member_directory.gs`・`index.html` の `INACTIVE_MARKS` と、
+- **休会・退会の印を変える** … tankyutown/Tankyutown の `gas/member_directory.gs`・`index.html` の `INACTIVE_MARKS` と、
   Discordのツール（tankyutown/Tankyutown の `member_room/member_room.py` の `WITHDRAWN_MARKS`・`LEAVE_MARKS`）を全部直す。
-- **GAS を直したら** … `gas/member_directory.gs` の中身を Apps Script のエディタのファイル `member_directory` に丸ごと貼り替えて保存し、
+- **GAS を直したら** … tankyutown/Tankyutown の `gas/member_directory.gs` の中身を Apps Script のエディタのファイル `member_directory` に丸ごと貼り替えて保存し、
   「デプロイ」→「デプロイを管理」→ 鉛筆マーク →「バージョン：新バージョン」→「デプロイ」（URLは変わらない）。
   反映まで、GAS のキャッシュで最大5分かかる。
 

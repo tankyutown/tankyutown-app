@@ -1,178 +1,30 @@
-// gas/member_directory.gs の buildMemberList を、偽のシートの値で確かめる
+// ページ（index.html・group.html・staff.html）の表示と通信を、偽のデータで確かめる
+// 実行: node tests/page.test.js（GAS のテストは tankyutown/Tankyutown の tests/member_directory.test.js）
 const fs = require('fs');
-const src = fs.readFileSync(__dirname + '/../gas/member_directory.gs', 'utf8');
-const Utilities = { formatDate: (d) => d.toISOString().slice(0, 10) };
-const fn = new Function('Utilities', src + '; return {buildMemberList, PUBLIC_COLUMNS};');
-const { buildMemberList, PUBLIC_COLUMNS } = fn(Utilities);
 const assert = require('assert');
-for (const statusHeader of ['休会・退会', '休会？']) {
-  const data = [
-    [statusHeader, 'Discord ID', '名前', '探究ネーム', '入会日', 'メモ'],
-    ['', '111', 'ざいせき', 'ざい', new Date(Date.UTC(2023, 3, 1)), '内緒'],
-    ['×', '222', 'たいかい', 'たい', '', ''],
-    ['△ 2025/3〜', '333', 'きゅうかい', 'きゅう', '', ''],
-    ['〇', '444', 'むかし', 'むか', '', ''],
-    ['', '555', '', 'なまえなし', '', ''],
-  ];
-  const out = buildMemberList(data, 'Asia/Tokyo');
-  assert.deepStrictEqual(out, [{ '名前': 'ざいせき', '探究ネーム': 'ざい', '入会日': '2023-04-01' }]);
-}
-// 「休会・退会」列がA列以外にあっても見つける
-{
-  const out = buildMemberList([['名前', '休会・退会'], ['ざいせき', ''], ['たいかい', '×']], 'Asia/Tokyo');
-  assert.deepStrictEqual(out, [{ '名前': 'ざいせき' }]);
-}
-// 「休会・退会」列が無ければ止める(全員を渡してしまわないため)
-assert.throws(() => buildMemberList([['名前'], ['だれか']], 'Asia/Tokyo'), /休会・退会/);
+// GAS が渡す列（tankyutown/Tankyutown の gas/member_directory.gs の PUBLIC_COLUMNS と同じ。変えるときは両方直す）
+const PUBLIC_COLUMNS = [
+  "入会日", "会員番号", "読み仮名", "名前", "探究ネーム", "主な活動地域", "活動地域タグ", "誕生日", "MBTI", "SNSリンク",
+  "職業・取組紹介", "趣味・特技・好きなこと", "探究したいこと・やってみたいこと", "皆へ一言",
+  "探究タグ", "世代タグ", "新メンバータグ", "写真URL",
+  "thread_url", // メンバールーム（Discordのフォーラムのスレッド）へのリンク。Discordのツールが書き込む
+  "emoji",      // メンバールームのタイトルの絵文字。Discordのツールが書き込む（1on1のお誘いの名前の一覧に使う）
+  "インタビュー本文", "インタビュー画像URL", "インタビュー概要", "インタビュー担当者",
+];
 // index.html の FIELD_MAP の見出しが、すべて GAS から渡されること
 const html = fs.readFileSync(__dirname + '/../index.html', 'utf8');
 const keys = Object.keys(eval('(' + html.match(/const FIELD_MAP = (\{[\s\S]*?\});/)[1] + ')'));
 assert.deepStrictEqual(keys.filter(k => !PUBLIC_COLUMNS.includes(k)), []);
-console.log('gas member_directory: OK', keys.length, 'columns');
+console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
 
-// 誕生日：年は渡さない。ページの表示（月日・非公開）と並び順は、元の値を読んだときと変わらない
+// 誕生日：GAS から届く「○月○日」を読む。空欄は「非公開」
 {
   const pageFn = (name) => html.match(new RegExp('function ' + name + '\\([\\s\\S]*?\\n\\}\\n'))[0];
   const page = new Function(['parseBirthdayMD', 'formatBirthday', 'birthdayToNum'].map(pageFn).join('') + '; return { formatBirthday, birthdayToNum };')();
-  const send = (v) => buildMemberList([['休会・退会', '名前', '誕生日'], ['', 'だれか', v]], 'Asia/Tokyo')[0]['誕生日'];
-  assert.strictEqual(send(new Date(Date.UTC(2010, 0, 2))), '1月2日');
-  assert.strictEqual(send('2010年12月3日'), '12月3日');
-  for (const v of ['2010/1/2', '2010-01-02', '２０１０／１２／３', '2010.1.2', '2010年1月2日生まれ', 'うまれは2010年1月2日', '1/2', '01-02', '１２ 月 ３ 日',
-    '12月3', '', '非公開', '非公開（2010/1/2）', '2010年', '2010年1月', '20100102', 'H22.1.2', '1/2/2010', '2010/13/40', 'ひみつ']) {
-    const out = send(v);
-    assert.ok(out === '' || /^\d{1,2}月\d{1,2}日$/.test(out), v + ' → ' + out);   // 年が残らない
-    assert.strictEqual(page.formatBirthday(out), page.formatBirthday(v), v);
-    assert.strictEqual(page.birthdayToNum(out), page.birthdayToNum(v), v);
-  }
-  assert.strictEqual(send(undefined), '');
-  assert.strictEqual(send(20100102), '');   // 数字だけのセル
-  console.log('gas member_directory: birthday OK');
-}
-
-// 合言葉：合うときだけデータを返し、違う・未設定・e なしのときはシートを読まない
-{
-  let sheetReads = 0, slept = 0, prop = null;
-  const stubs = {
-    Utilities: { formatDate: (d) => d.toISOString().slice(0, 10), sleep: () => { slept++; } },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: () => prop }) },
-    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ text: t, getContent() { return t; }, setMimeType() { return this; } }) },
-    CacheService: { getScriptCache: () => ({ get: () => null, getAll: () => ({}), put() {}, putAll() {} }) },
-    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: () => ({ getDataRange: () => ({ getValues: () => {
-      sheetReads++; return [['休会・退会', '名前', 'Discord ID'], ['', 'ざいせき', '111']]; } }) }) }) },
-    Session: { getScriptTimeZone: () => 'Asia/Tokyo' },
-    Logger: { log() {} },
-  };
-  const names = Object.keys(stubs);
-  const g = new Function(...names, src + '; return {getMemberDirectoryJson, checkPassphrase, doGet, buildEventList, buildCalendar};')(...names.map(n => stubs[n]));
-  const call = (e) => JSON.parse(g.getMemberDirectoryJson(e).text);
-
-  assert.deepStrictEqual(call(undefined), { error: 'no_request' });
-  assert.deepStrictEqual(call({ parameter: { pass: 'なんでも' } }), { error: 'not_configured' });
-  prop = 'みじかい';   // 8文字未満は「未設定」と同じ扱い
-  assert.deepStrictEqual(call({ parameter: { pass: 'みじかい' } }), { error: 'not_configured' });
-  prop = 'たんきゅうタウン2026';
-  assert.deepStrictEqual(call({ parameter: { pass: 'ちがう合言葉です' } }), { error: 'wrong_passphrase' });
-  assert.deepStrictEqual(call({ parameter: {} }), { error: 'wrong_passphrase' });
-  assert.strictEqual(slept, 2);
-  assert.strictEqual(sheetReads, 0);
-  // 全角数字・前後の空白は違いとみなさない
-  assert.deepStrictEqual(call({ parameter: { pass: ' たんきゅうタウン２０２６ ' } }), [{ '名前': 'ざいせき' }]);
-  assert.strictEqual(sheetReads, 1);
-  // doGet：page=members のときだけ渡す。ほかの page には何も返さない
-  assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'members', pass: 'たんきゅうタウン2026' } }).text), [{ '名前': 'ざいせき' }]);
-  assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'other', pass: 'たんきゅうタウン2026' } }).text), { error: 'unknown_page' });
-  // イベント一覧：メンバー一覧と同じ合言葉。違うときはシートを読まない
-  {
-    const before = sheetReads;
-    assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'events', pass: 'ちがう合言葉です' } }).text), { error: 'wrong_passphrase' });
-    assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'events' } }).text), { error: 'wrong_passphrase' });
-    assert.strictEqual(sheetReads, before);
-    assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'events', pass: 'たんきゅうタウン2026' } }).text), { kinds: [] });
-    const row = (id, when, kind) => [id, 'e', when, 'T' + id, kind, 'Zoom', '説明', '', 'mark'];
-    const out = g.buildEventList(
-      [['ID', '更新', '日時', 'タイトル', '種類', '場所', '説明', 'フライヤー', '画像の印'],
-        row('1', '2025-01-01', 'その他'), row('2', '2025-02-01', 'その他'), row('3', '2026-01-01', 'トーク'), row('4', '2026-03-01', 'トーク'),
-        row('5', '2026-02-01', '会議'), row('6', '2026-02-01', '先頭'), ['', '', '', '', '', '', '', '', '']],
-      [['種類', '説明', '並び順', '表示しない'], ['トーク', 'おしゃべりの会', '', ''], ['会議', '', '', '✓'], ['先頭', '', 1, '']]);
-    assert.deepStrictEqual(out.kinds.map(k => [k.name, k.about, k.events.map(e => e.title).join()]),
-      [['先頭', '', 'T6'], ['トーク', 'おしゃべりの会', 'T4,T3'], ['その他', '', 'T2,T1']]);
-    assert.deepStrictEqual(Object.keys(out.kinds[0].events[0]), ['when', 'title', 'place', 'text', 'flyer']);   // Notion のIDなどは渡さない
-  }
-  // カレンダー：メンバー一覧と同じ合言葉。違うときはシートを読まない
-  {
-    const before = sheetReads;
-    assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'calendar', pass: 'ちがう合言葉です' } }).text), { error: 'wrong_passphrase' });
-    assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'calendar' } }).text), { error: 'wrong_passphrase' });
-    assert.strictEqual(sheetReads, before);
-    const cal = [['ID', '日時', '終わり', 'タイトル', 'カテゴリ', '種類', '場所', '告知済'],
-      ['b', '2026-12-29T20:00', '', '忘年会', '公式', '交流会', 'Discord', '✓'],
-      ['a', '2026-12-02', '', '営業日', '🏠｜営業日', '', '探究横丁', ''],
-      ['c', '2026-12-03T20:00', '', '配信', '配信', '', 'YouTubeLIVE', ''],
-      ['d', '2026-12-04', '', '内緒', '隠す', '', '', ''],
-      ['e', '2026-12-05T20:00', '', 'まだ', '公式', '', '', ''],
-      ['', '', '', '', '', '', '', '']];
-    const style = [['カテゴリ', '表示'], ['🏠｜営業日', '営業日'], ['配信', 'オンライン'], ['隠す', '表示しない'], ['公式', 'ふしぎ']];
-    const list = [['ID', '更新', '日時', 'タイトル', '種類', '場所', '説明', 'フライヤー', '画像の印'], ['b', '', '', '', '', '', '説明b', 'https://f/b', ''],
-      ['e', '', '', '', '', '', '告知前に読んだ説明', '', '']];
-    const out = g.buildCalendar(cal, style, list);
-    assert.deepStrictEqual(out.events.map(e => [e.title, e.style, e.text, e.flyer]),
-      [['営業日', '営業日', '', ''], ['配信', 'オンライン', '', ''], ['まだ', 'コミュニティ限定', '', ''], ['忘年会', 'コミュニティ限定', '説明b', 'https://f/b']]);
-    assert.deepStrictEqual(Object.keys(out.events[0]), ['when', 'end', 'title', 'category', 'kind', 'place', 'style', 'text', 'flyer']);   // Notion のIDは渡さない
-    assert.deepStrictEqual(g.buildCalendar(cal.slice(0, 2), [[]], [[]]).events[0].style, 'コミュニティ限定');   // 色分けのシートが無くても動く
-  }
-  // 運営ツールのファイル（town_tools.gs）が無いときは、group も何も返さない。news（タウンニュース生成）は廃止
-  assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'group', pass: 'たんきゅうタウン2026' } }).text), { error: 'unknown_page' });
-  assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'news', pass: 'たんきゅうタウン2026' } }).text), { error: 'unknown_page' });
-  // 1on1のお誘いツール（one_on_one.gs）が無いときも、何も返さない
-  assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'oneonone', pass: 'たんきゅうタウン2026' } }).text), { error: 'unknown_page' });
-  // 統計サイト（stats.gs）が無いときも、何も返さない。あるときは statsPage に回す
-  assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'stats', pass: 'たんきゅうタウン2026' } }).text), { error: 'unknown_page' });
-  {
-    const h = new Function(...names, src + '; function statsPage() { return jsonOutput({ ok: "stats" }); } return doGet;')(...names.map(n => stubs[n]));
-    assert.strictEqual(h({ parameter: { page: 'stats' } }).text, '{"ok":"stats"}');
-  }
-  assert.deepStrictEqual(JSON.parse(g.doGet({ parameter: { page: 'members', pass: 'ちがう合言葉です' } }).text), { error: 'wrong_passphrase' });
-  // 合言葉のまちがいの制限
-  {
-    const PASS = 'たんきゅうタウン2026';
-    let now = 1e12;
-    const store = {}, alerts = [], logs = [];
-    const cache = { get: (k) => (store[k] && store[k].until > now ? store[k].v : null), put: (k, v, s) => { store[k] = { v, until: now + s * 1000 }; } };
-    const guardStubs = Object.assign({}, stubs, {
-      CacheService: { getScriptCache: () => cache },
-      LockService: { getUserLock: () => ({ tryLock: () => true, releaseLock() {} }) },
-      Utilities: Object.assign({}, stubs.Utilities, { DigestAlgorithm: { SHA_256: 1 }, Charset: { UTF_8: 1 },
-        computeDigest: (a, t) => require('crypto').createHash('sha256').update(t).digest(), base64Encode: (b) => b.toString('base64') }),
-      Logger: { log: (s) => logs.push(s) },
-      Date: Object.assign(function (...a) { return new Date(...a); }, { now: () => now }),
-      schedConfig_: () => ({}), schedAlert_: (cfg, t) => { alerts.push(t); },
-    });
-    const gn = Object.keys(guardStubs);
-    const build = (s) => new Function(...gn, src + '; function statsPage(e) { return jsonOutput(e.parameter.pass === "s" ? { ok: 1 } : { error: "wrong_passphrase" }); } return { doGet, doPost };')(...gn.map(n => s[n]));
-    const h = build(guardStubs);
-    const ask = (pass, page = 'members', how = 'doPost') => JSON.parse(h[how]({ parameter: { page, pass } }).text);
-    assert.deepStrictEqual(ask(PASS), [{ '名前': 'ざいせき' }]);   // POST でも受け取れる
-    for (let i = 0; i < 300; i++) assert.deepStrictEqual(ask('まえの合言葉です'), { error: 'wrong_passphrase' });   // 同じ古い合言葉は1通り
-    assert.ok(Array.isArray(ask(PASS)));
-    for (let i = 0; i < 28; i++) ask('ためし' + i, ['members', 'events', 'calendar'][i % 3], i % 2 ? 'doGet' : 'doPost');   // 入り口がちがっても合わせて数える
-    assert.ok(Array.isArray(ask(PASS)));
-    assert.strictEqual(alerts.length, 0);
-    assert.deepStrictEqual(ask('さいごの1つ'), { error: 'wrong_passphrase' });
-    for (const how of ['doPost', 'doGet']) assert.deepStrictEqual(ask(PASS, 'members', how), { error: 'too_many_attempts' });   // 正しくても断る
-    assert.deepStrictEqual(ask('s', 'stats'), { ok: 1 });   // ほかの合言葉は止めない
-    assert.ok(alerts.length === 1 && alerts[0].includes('探究タウンアプリ'));
-    const kept = JSON.stringify(store) + alerts.join() + logs.join();
-    for (const w of ['ためし', 'さいご', PASS]) assert.ok(!kept.includes(w));   // 試された言葉を残さない
-    now += 601 * 1000;   // 時間がたてば自動で戻る。続けて試されても、知らせは6時間に1回
-    assert.ok(Array.isArray(ask(PASS)));
-    for (let i = 0; i < 30; i++) ask('また' + i);
-    assert.deepStrictEqual(ask(PASS), { error: 'too_many_attempts' });
-    assert.strictEqual(alerts.length, 1);
-    now += 601 * 1000;
-    const broken = build(Object.assign({}, guardStubs, { LockService: { getUserLock: () => { throw new Error('x'); } } }));   // 数えられなくても返事はする
-    assert.deepStrictEqual(JSON.parse(broken.doPost({ parameter: { page: 'members', pass: 'x' } }).text), { error: 'wrong_passphrase' });
-  }
-  console.log('gas member_directory: passphrase OK');
+  assert.strictEqual(page.formatBirthday('12月3日'), page.formatBirthday('2010/12/3'));
+  assert.ok(page.birthdayToNum('1月2日') < page.birthdayToNum('12月3日'));
+  assert.strictEqual(page.formatBirthday(''), '非公開');
+  console.log('index.html: birthday OK');
 }
 
 // 活動地域タグ：「活動地域タグ」列を「、」で区切って読む。絵文字は省略してもよい。「なし」は付けない
