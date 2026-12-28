@@ -1141,11 +1141,12 @@ body.home-mode .home-view { display: grid; }
     <div class="menu" id="menu">
       <button type="button" class="menu-btn" id="menuBtn" onclick="toggleMenu()" aria-label="メニュー" aria-expanded="false" aria-controls="menuList"><span></span><span></span><span></span></button>
       <div class="menu-list" id="menuList" hidden>
-        <a class="menu-item" id="groupLink" href="group.html"><span aria-hidden="true">🎲</span>グループ分け</a>
-        <hr class="menu-sep">
         <button type="button" class="menu-item" id="refreshBtn" onclick="toggleMenu(false);clearCacheAndReload()"><span aria-hidden="true">🔄</span>最新の情報に更新</button>
         <button type="button" class="menu-item" id="themeToggle" onclick="toggleMenu(false);toggleTheme()"><span aria-hidden="true">🌙</span>ダークモード</button>
         <button type="button" class="menu-item" id="logoutBtn" onclick="logout()" hidden><span aria-hidden="true">🚪</span>ログアウト</button>
+        <hr class="menu-sep">
+        <!-- 並びは「設定 → ツール → 運営用」。便利ツールを足すときは、ここに並べる -->
+        <a class="menu-item" id="groupLink" href="group.html"><span aria-hidden="true">🎲</span>グループ分け</a>
         <hr class="menu-sep">
         <!-- 運営用のページ。ここからは開くだけ。合言葉（探究タウンアプリとは別）の確認は、開いた先と GAS が行う -->
         <a class="menu-item menu-staff" id="staffLink" href="staff.html"><span aria-hidden="true">🔒</span>運営用</a>

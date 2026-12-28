@@ -47,7 +47,8 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
 // グループ分け：メニューから開ける。送り先は決めた所だけ。履歴は受け取らない
 {
   const group = fs.readFileSync(__dirname + '/../group.html', 'utf8');
-  assert.ok(html.includes('id="groupLink" href="group.html"') && html.indexOf('id="groupLink"') < html.indexOf('id="staffLink"'));
+  const menu = ['id="refreshBtn"', 'id="themeToggle"', 'id="logoutBtn"', 'id="groupLink" href="group.html"', 'id="staffLink"'].map((x) => html.indexOf(x));
+  assert.ok(menu.every((x, i) => x > (menu[i - 1] || 0)));   // 設定 → ツール → 運営用
   assert.ok(group.includes('connect-src https://script.google.com https://*.googleusercontent.com https://aplyuvydodtifivlmcio.supabase.co;'));
   for (const name of ['APPS_SCRIPT_URL', 'LOGIN_API']) {   // index.html と同じ相手に聞く
     const url = (t) => t.match(new RegExp(name + ' = "([^"]+)"'))[1];
