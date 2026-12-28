@@ -904,6 +904,7 @@ body.home-mode .home-view { display: grid; }
 .home-more:focus-visible, .news-body a:focus-visible, .news-spoiler:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 .news-body { font-size: 14px; line-height: 1.85; overflow-wrap: anywhere; }
 .news-body.folded { max-height: 340px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 75%, transparent); mask-image: linear-gradient(#000 75%, transparent); }
+.news-body.folded + .home-more { position: relative; width: fit-content; min-height: 36px; margin: -30px auto 0; padding: 0 24px; } /* 消えかけの所に重ねて、高さを節約する */
 .news-body h3 { margin: 4px 0 8px; font-size: 18px; line-height: 1.5; color: var(--accent); }
 .news-body h4 { margin: 12px 0 2px; font-size: 15px; line-height: 1.5; }
 .news-body a { color: var(--blue); font-weight: 700; }
@@ -918,8 +919,16 @@ body.home-mode .home-view { display: grid; }
 .news-spoiler { padding: 0 6px; border: 0; border-radius: 6px; background: var(--text-muted); color: transparent; font: inherit; cursor: pointer; }
 .news-spoiler.open { background: var(--bg); color: inherit; }
 .news-img { display: block; max-width: 100%; max-height: 480px; margin-top: 12px; border-radius: 18px; }
-@media (max-width: 800px) { .home-view { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 600px) { .home-view { padding: 12px 16px 40px; gap: 12px; } .home-card { padding: 14px 16px 16px; } }
+/* 縦に並ぶ画面（スマホ）では、最初の表示で「今日のイベント」まで見えるように、画面の高さから、ニュース以外の分（--rest）を引いた高さでたたむ */
+@media (max-width: 800px) {
+  .home-view { grid-template-columns: minmax(0, 1fr); }
+  .home-main { --rest: 434px; --note: 0px; }
+  .home-main:has(#homeBirthday:not([hidden])) { --rest: 556px; }
+  .home-main:has(.home-note) { --note: 60px; }
+  .news-body.folded { max-height: clamp(88px, calc(100vh - var(--rest) - var(--note)), 340px); max-height: clamp(88px, calc(100svh - var(--rest) - var(--note)), 340px); }
+}
+@media (max-width: 600px) { .home-view { padding: 12px 16px 40px; gap: 12px; } .home-card { padding: 14px 16px 16px; }
+  .bday-list { margin-top: 8px; gap: 8px; } .bday-member { gap: 8px; padding: 5px 14px 5px 5px; font-size: 14px; } .bday-member .avatar { width: 38px; height: 38px; font-size: 12px; } }
 .ev-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .ev-kind, .ev-card { padding: 0; font-family: var(--font-main); color: var(--text); text-align: left; cursor: pointer; overflow: hidden;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
@@ -3130,6 +3139,7 @@ function renderHomeBirthdays() {
     b.onclick = () => openPopup(m);
     return b;
   }));
+  foldNews(); // 枠が出た分、ニュースに使える高さが減る
 }
 function isTodaysNews() { return !!news && news.when.slice(0, 10) === todayJst(); }
 
@@ -3182,6 +3192,7 @@ function renderNews() {
     img.alt = "";
     img.referrerPolicy = "no-referrer";
     img.onerror = () => img.remove(); // Discord の画像のリンクは、1日ほどで切れる
+    img.onload = foldNews; // 画像が出て長くなったら、たたむ
     img.src = url;
     body.append(img);
   });
@@ -3195,9 +3206,14 @@ function renderNews() {
     parts.push(link);
   }
   document.getElementById("homeNews").replaceChildren(...parts);
-  // 長いニュースはたたんで、下の「今日のイベント」が見えるようにする
-  if (newsOpen === news.when || body.scrollHeight <= 420) return;
+  foldNews();
+}
+// 長いニュースはたたんで、下の「今日のイベント」が見えるようにする。たたむ高さは CSS（.news-body.folded）が、画面の大きさとお誕生日の枠に合わせて決める
+function foldNews() {
+  const body = document.querySelector("#homeNews .news-body");
+  if (!body || newsOpen === news.when || body.classList.contains("folded")) return;
   body.classList.add("folded");
+  if (body.scrollHeight <= body.clientHeight + 40) { body.classList.remove("folded"); return; } // 少しはみ出すだけなら、たたまない
   const more = evEl("button", "home-more", "つづきを読む");
   more.type = "button";
   more.onclick = () => { newsOpen = news.when; body.classList.remove("folded"); more.remove(); };

@@ -433,6 +433,23 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     console.log('index.html: town news text OK');
   }
 
+  // 長いニュースだけたたむ。「つづきを読む」を押したあとは、もうたたまない
+  {
+    const code = html.match(/function foldNews\(\) \{[\s\S]*?\n\}/)[0];
+    const make = (scrollHeight) => {
+      const cls = new Set(), buttons = [];
+      const body = { scrollHeight, clientHeight: 200, classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c) }, after: b => buttons.push(b) };
+      const fold = new Function('document', 'evEl', `let newsOpen = ''; const news = { when: 'x' }; ${code}; return foldNews;`)({ querySelector: () => body }, () => ({ remove() {} }));
+      return { fold, buttons, folded: () => cls.has('folded') };
+    };
+    const short = make(230), long = make(700);
+    short.fold(); long.fold(); long.fold();
+    assert.deepStrictEqual([short.folded(), short.buttons.length, long.folded(), long.buttons.length], [false, 0, true, 1]);
+    long.buttons[0].onclick(); long.fold();
+    assert.deepStrictEqual([long.folded(), long.buttons.length], [false, 1]);
+    console.log('index.html: town news fold OK');
+  }
+
   // トップのタウンニュースの読み込み：覚えたニュースをすぐ出し、裏で最新に入れ替える
   {
     const code = html.slice(html.indexOf('let news; '), html.indexOf('function showHome(')) + html.slice(html.indexOf('async function loadNews('), html.indexOf('function renderNews('));
