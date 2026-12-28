@@ -262,3 +262,15 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   assert.deepStrictEqual(app.icons.map(i => i.sizes + i.purpose), ['192x192any', '512x512any', '512x512maskable']);
   console.log('home screen icon OK');
 })().catch((e) => { console.error(e); process.exit(1); });
+
+// どのページも、プログラムの書きまちがいが無く、使っている画像やファイルがそろっていること
+for (const name of fs.readdirSync(__dirname + '/..').filter((f) => f.endsWith('.html'))) {
+  const page = fs.readFileSync(__dirname + '/../' + name, 'utf8');
+  const scripts = [...page.matchAll(/<script(?![^>]*(?:\bsrc=|application\/|type="module"))[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  assert.ok(scripts.length, name);
+  scripts.forEach((code) => new (require('vm').Script)(code, { filename: name }));
+  const markup = page.replace(/<script[^>]*>[\s\S]*?<\/script>/g, (m) => m.slice(0, m.indexOf('>') + 1));
+  const files = [...markup.matchAll(/\b(?:src|href)="([^"#?:$]+)(?:\?[^"]*)?"/g)].map((m) => m[1]);
+  files.forEach((f) => assert.ok(fs.existsSync(__dirname + '/../' + f), name + ' → ' + f));
+  console.log(name + ': scripts OK', scripts.length, '/ files OK', files.length);
+}

@@ -14,5 +14,5 @@ Discordのツールのリポジトリ（tankyutown/Tankyutown）の `CLAUDE.md` 
 - `index.html` の「🤝 1on1に誘う」は、GAS（tankyutown/Tankyutown の `gas/one_on_one.gs`）と `page=oneonone` でやり取りする。返ってきた文は `textContent` で出す。
 - `group.html` は運営用のグループ分けツール。GAS とは `page=group`・`action=history|save|reset` でやり取りする（GAS 側は tankyutown/Tankyutown の `gas/town_tools.gs`）。合言葉は探究タウンアプリのものとは別（`TOWN_TOOLS_PASSPHRASE`）。名前は `textContent` で出す。
 - `staff.html` は運営用の統計サイト。GAS とは `page=stats` でやり取りする（GAS 側は tankyutown/Tankyutown の `gas/stats.gs`）。このリポジトリは公開なので、本物の数字を書かない。発信用の「5名未満はまとめる」を外さない。
-- 変えたら `node tests/page.test.js` を流す。ページはブラウザで開いて、偽のデータで表示を確かめる。
+- 変えたら `node tests/page.test.js` を流す。GitHub に送ると Actions「テスト」も流れるので、結果を確かめる。ページはブラウザで開いて、偽のデータで表示を確かめる。
 - メンバーが書いた文字（名前・タグ・リンクなど）を `innerHTML` に入れるときは、必ず `escapeHtml()` を通す。リンクは http/https のものだけにする。
