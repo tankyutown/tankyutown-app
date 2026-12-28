@@ -150,10 +150,10 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
         if (a === 'down') throw new Error('down');
         return { json: async () => a };
       };
-      const api = new Function('document', 'localStorage', 'sessionStorage', 'fetch', 'location', 'LOGIN_API', 'LOGIN_REDIRECT_URI', 'PASS_STORAGE_KEY', 'MEMBER_CACHE_KEY', 'CAL_CACHE_KEY', 'MAP_CACHE_KEY', 'OOO_SELF_KEY',
+      const api = new Function('document', 'localStorage', 'sessionStorage', 'fetch', 'location', 'LOGIN_API', 'LOGIN_REDIRECT_URI', 'PASS_STORAGE_KEY', 'MEMBER_CACHE_KEY', 'CAL_CACHE_KEY', 'NEWS_CACHE_KEY', 'MAP_CACHE_KEY', 'OOO_SELF_KEY',
         'const askGas = async (p) => (await fetch("gas", { body: new URLSearchParams(p) })).json();' + code + '; return { startLogin, finishLogin, askMember, lostAccess, logout };')(
         document, localStorage, { setItem: (k, v) => { session[k] = v; } }, fetch,
-        { assign: (u) => { log.went = u; }, reload: () => { log.reloads++; } }, 'login', 'https://r/', 'pass', 'cache', 'cal', 'map', 'self');
+        { assign: (u) => { log.went = u; }, reload: () => { log.reloads++; } }, 'login', 'https://r/', 'pass', 'cache', 'cal', 'news', 'map', 'self');
       return { ...api, store, session, sent, byId, log };
     };
     const got = { session: 'S', sessionUntil: NOW + 9e5, access: 'A', accessUntil: NOW + 3600 };
@@ -301,8 +301,9 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     assert.deepStrictEqual([f.start('2026-11-30', true), f.start('2026-11-29', false), f.start('2026-12-14', true), f.start('2026-12-13', false)], ['2026-11-29', '2026-11-30', '2026-12-13', '2026-12-14']);
     assert.deepStrictEqual([f.start('2026-10-26', true), f.start('2026-11-01', false)], ['2026-11-01', '2026-10-26']);   // 11/1 は日曜
     assert.ok(/calSunday = localStorage\.getItem\("calWeekStart"\) === "sun"/.test(html) && /grid-auto-rows: max-content/.test(html));
-    // 左がイベント。開いたときと、合言葉を入れたあとは、今月のカレンダー
-    assert.ok(html.indexOf('id="secEvents"') < html.indexOf('id="secMembers"'));
+    // 左からトップ・イベント・メンバー。開いたときと、合言葉を入れたあとは、トップ
+    assert.ok(/function goHome\(\) \{[^}]*openSection\("home"\);\n\}/.test(html));
+    assert.ok(html.indexOf('id="secHome"') < html.indexOf('id="secEvents"') && html.indexOf('id="secEvents"') < html.indexOf('id="secMembers"'));
     assert.ok(/goHome\(\);\n\}\)\(\);\n\n[^\n]*\n\(async function start\(\) \{[\s\S]*?finishLogin\([^\n]*\n      goHome\(\);\n    \}\n  \}\n  fetchData\(\);\n\}\)\(\);/.test(html) && !/"(evMode|calView)"/.test(html));
     console.log('index.html: calendar week OK');
   }
@@ -315,7 +316,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
       const store = { pass: 'x', mem: '[]', ...(saved ? { cal: JSON.stringify(saved) } : {}) }, log = [];
       const localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } };
       await new Function('localStorage', 'askMember', 'log', `let calEvents = null, calFresh = false, calLoading = false, calTop = '', calDay = '', calWeek = '', evMode = 'calendar', currentSection = 'events';
-        const PASS_STORAGE_KEY = 'pass', MEMBER_CACHE_KEY = 'mem', CAL_CACHE_KEY = 'cal', PASS_MESSAGES = { too_many_attempts: '10分' }, sessionStorage = { setItem() {} }, location = { reload() { log.push('reload'); } };
+        const PASS_STORAGE_KEY = 'pass', MEMBER_CACHE_KEY = 'mem', CAL_CACHE_KEY = 'cal', NEWS_CACHE_KEY = 'news', renderHomeEvents = () => {}, PASS_MESSAGES = { too_many_attempts: '10分' }, sessionStorage = { setItem() {} }, location = { reload() { log.push('reload'); } };
         const readLogin = () => null, document = { documentElement: { classList: { contains: () => false } }, getElementById: () => ({ replaceChildren: t => log.push(t) }) }, evEl = (a, b, t) => t, setHeaderCount = () => {}, todayJst = () => '2026-12-28', monthTop = d => d;
         const renderCalendar = () => log.push(calEvents.map(e => e.title).join());${code}; return loadCalendar();`)(localStorage,
         async () => { log.push('ask'); if (answer === 'down') throw new Error('down'); return answer; }, log);
@@ -329,15 +330,59 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     assert.deepStrictEqual((await run(null, { events: B })).log, ['カレンダーを読み込んでいます…', 'ask', '新']);
     const ng = await run(A, { error: 'wrong_passphrase' });
     assert.deepStrictEqual([ng.log.at(-1), ng.store], ['reload', {}]);
-    // メンバー一覧を消すところでは、必ずカレンダーも消す
+    // メンバー一覧を消すところでは、必ずカレンダーとニュースも消す
+    assert.strictEqual(html.split('removeItem(NEWS_CACHE_KEY)').length, html.split('removeItem(MEMBER_CACHE_KEY)').length);
     assert.strictEqual(html.split('removeItem(CAL_CACHE_KEY)').length, html.split('removeItem(MEMBER_CACHE_KEY)').length);
     console.log('index.html: calendar cache OK');
+  }
+
+  // トップのタウンニュース：Discord の書式をほどく。文字はそのままの文字として入れる
+  {
+    const evEl = (tag, cls, text) => ({ tag, cls, kids: text ? [text] : [], append(...k) { this.kids.push(...k); }, setAttribute() {},
+      get textContent() { return this.kids.join(''); }, set textContent(v) { this.kids = [v]; } });
+    const code = html.slice(html.indexOf('function newsBlocks('), html.indexOf('// ============================================================\n// カレンダー：月ごと'));
+    const blocks = new Function('evEl', code + '; return newsBlocks;')(evEl);
+    const show = n => (typeof n === 'string' ? n : `<${n.tag}${n.href ? ' ' + n.href : ''}${n.src ? ' ' + n.src : ''}>${n.kids.map(show).join('')}</>`);
+    const got = text => blocks(text).map(show).join('');
+    assert.strictEqual(got('## 見出し\n### 小見出し\n\n---------------'), '<h3>見出し</><h4>小見出し</><div></><hr></>');
+    assert.strictEqual(got('今夜は[__**【BAR！】**__](<https://discord.gg/x?event=1>)です'), '<div>今夜は<a https://discord.gg/x?event=1><u><strong>【BAR！】</></></>です</>');
+    assert.strictEqual(got('__**良き探究を！**__ <:nice:123>'), '<div><u><strong>良き探究を！</></> <img https://cdn.discordapp.com/emojis/123.png?size=48></></>');
+    assert.strictEqual(got('https://discord.com/channels/1/2/3'), '<div><a https://discord.com/channels/1/2/3>💬 投稿を見る</></>');
+    assert.strictEqual(got('```\nA **x**\nB\n```\nあと'), '<pre>A **x**\nB</><div>あと</>');
+    assert.strictEqual(got('@a\\_b\\_さん'), '<div>@a_b_さん</>');
+    assert.strictEqual(got('<img src=x onerror=alert(1)>'), '<div><img src=x onerror=alert(1)></>');   // 部品ではなく、ただの文字
+    assert.strictEqual(blocks('<img src=x>')[0].kids[0], '<img src=x>');
+    assert.ok(!got('[x](javascript:alert(1))').includes('<a'));
+    assert.ok(!/innerHTML/.test(code.replace(/\/\/.*/g, '')));
+    console.log('index.html: town news text OK');
+  }
+
+  // トップのタウンニュースの読み込み：覚えたニュースをすぐ出し、裏で最新に入れ替える
+  {
+    const code = html.slice(html.indexOf('let news; '), html.indexOf('function showHome(')) + html.slice(html.indexOf('async function loadNews('), html.indexOf('function renderNews('));
+    const run = async (saved, answer) => {
+      const store = saved ? { news: JSON.stringify(saved) } : {}, log = [];
+      const localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
+      await new Function('localStorage', 'askMember', 'log', `const NEWS_CACHE_KEY = 'news', PASS_MESSAGES = { too_many_attempts: '10分' }, canAskMember = () => true, lostAccess = e => e === 'wrong_passphrase' && !!log.push('lost'),
+        document = { getElementById: () => ({ replaceChildren: t => log.push(t) }) }, evEl = (a, b, t) => t; ${code}
+        function renderNews() { log.push(news.when + (newsFresh ? '新' : newsFailed ? '失敗' : '')); } return loadNews();`)(localStorage,
+        async () => { if (answer === 'down') throw new Error('down'); return answer; }, log);
+      return { log, store };
+    };
+    const A = { when: 'A' }, B = { when: 'B' };
+    assert.deepStrictEqual((await run(A, { news: B })).log, ['A', 'B新']);
+    assert.strictEqual((await run(A, { news: B })).store.news, JSON.stringify(B));
+    assert.deepStrictEqual((await run(A, 'down')).log, ['A', 'A失敗']);
+    assert.deepStrictEqual((await run(null, { news: null })).log, ['ニュースを読み込んでいます…', '今日のニュースは、まだ届いていません。']);
+    assert.match((await run(null, { error: 'unknown_page' })).log[1], /準備中/);   // GAS をまだ貼り替えていないとき
+    assert.deepStrictEqual((await run(A, { error: 'wrong_passphrase' })).log, ['A', 'lost']);
+    console.log('index.html: town news loading OK');
   }
 
   // カレンダーの画像：入れる予定・折り返し・段の高さ
   {
     const cut = (a, b) => html.slice(html.indexOf(a), html.indexOf(b));
-    const code = cut('const CAL_STYLES = ', '// 最初の画面：今月') + cut('function startTime(', '// 「‹ ›」：月は前後の月の頭へ') + cut('// 営業日の時間（その月で', 'function renderCalendar(')
+    const code = cut('const CAL_STYLES = ', '// 最初の画面：トップ') + cut('function startTime(', '// 「‹ ›」：月は前後の月の頭へ') + cut('// 営業日の時間（その月で', 'function renderCalendar(')
       + cut('// 画像に入れる予定と見出し', 'function drawPoster(');
     const make = (calView, calTop = '2026-11-30', lead = false) => new Function('calEvents', 'calView', 'calTop', 'calWeek', 'todayJst', code.replace('let calLead = false;', '') + `; var calLead = ${lead}, calSunday = false` + '; return { posterData, posterWrap, posterHeights };')([
       { when: '2026-12-28T13:00', end: '2026-12-28T18:00', title: '営業日', style: '営業日' },
