@@ -14,7 +14,8 @@ Discordのツールのリポジトリ（tankyutown/tankyutown）の `CLAUDE.md` 
 - この Apps Script のプロジェクトの `doGet`・`doPost` は GAS の `member_directory.gs` だけ。
 - `index.html` の「🤝 1on1に誘う」は、GAS（tankyutown/tankyutown の `gas/one_on_one.gs`）と `page=oneonone` でやり取りする。返ってきた文は `textContent` で出す。
 - `group.html` はメンバーも使うグループ分けツール。前と同じ組み合わせを避けるため、名前を GAS（`page=group`、tankyutown/tankyutown の `gas/town_tools.gs`）に送る。送り先は `connect-src` に書いた所だけ。**前の記録（だれとだれが組んだか）を画面に返さない・リセットの窓口を作らない**。使えないときは、くじ引きだけで動くようにしておく。名前は `textContent` で出す。
-- `host.html`（進行ツール）は、名前をどこにも送らない。`group.html` との共通の部品は `tools.js`・`tools.css` にあり、変えたら両方のページを確かめる。
+- `host.html`（進行ツール）・`question.html`（問いづくり）・`common.html`（共通点さがし）は、入れた名前や文をどこにも送らない。`common.html` に出すのは探究ネームと探究タグだけ。
+- ツールのページの共通の部品は `tools.js`・`tools.css`。変えたら、全部のツールのページを確かめ、`?v=` の番号を全ページそろえて増やす。
 - `staff.html` は運営用の統計サイト。GAS とは `page=stats` でやり取りする（GAS 側は tankyutown/tankyutown の `gas/stats.gs`）。このリポジトリは公開なので、本物の数字を書かない。発信用の「5名未満はまとめる」を外さない。
 - 変えたら `node tests/page.test.js` を流す。GitHub に送ると Actions「テスト」も流れるので、結果を確かめる。ページはブラウザで開いて、偽のデータで表示を確かめる。
 - メンバーが書いた文字（名前・タグ・リンクなど）を `innerHTML` に入れるときは、必ず `escapeHtml()` を通す。リンクは http/https のものだけにする。

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>問いづくりカード｜探究タウンアプリ</title>
+<!-- 気になる言葉から、自分の問いをつくる。入れた言葉も書いた問いも、どこにも送らない・残さない（下の設定で、送り先をなしにしてある） -->
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="images/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { /* 端末の設定に合わせる */ }</script>
+<link rel="stylesheet" href="tools.css?v=2">
+<style>
+  .lens-list { display: flex; flex-direction: column; gap: 10px; }
+  .lens { display: block; width: 100%; padding: 14px 16px; text-align: left; background: var(--card); border: 2px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); overflow-wrap: anywhere; }
+  .lens[aria-pressed="true"] { border-color: var(--yellow); background: var(--glow); }
+  .lens .q { display: block; margin-top: 4px; font-size: 16px; font-weight: 700; }
+</style>
+</head>
+<body>
+<main class="container">
+  <a class="back" href="./">← 探究タウンアプリにもどる</a>
+  <h1>💡 問いづくりカード</h1>
+  <p class="subtitle">気になる言葉を、いろいろな切り口からながめて、自分の「問い」にしてみよう</p>
+
+  <p class="section-label">1. 気になる言葉は？</p>
+  <div class="card">
+    <input class="text-input" id="word" maxlength="30" aria-label="気になる言葉" placeholder="例：カフェ、昆虫、古い町並み" enterkeyhint="done">
+    <p class="hint" style="margin-top:6px">好きなもの、最近見かけたもの、もやもやしていること。なんでもOK</p>
+  </div>
+  <button type="button" class="btn-main" id="btnDraw" onclick="drawLenses()">🎴 切り口を3枚引く</button>
+
+  <div id="rest" hidden>
+    <p class="section-label">2. ピンとくるカードをえらぶ</p>
+    <div class="lens-list" id="lenses"></div>
+    <button type="button" class="btn-sub" style="margin-top:10px" onclick="drawLenses()">🔄 引き直す</button>
+
+    <p class="section-label">3. 自分の言葉で、問いを書く</p>
+    <div class="card">
+      <textarea class="col-textarea" id="question" rows="4" aria-label="自分の問い" placeholder="カードを押すと、ここに入ります。自分の言葉に書きかえてみよう"></textarea>
+      <p class="hint" style="margin-top:6px">ここに書いたものは、どこにも送られず、ページを閉じると消えます。残したいときはコピーしてね</p>
+    </div>
+
+    <p class="section-label">4. 問いをみがく</p>
+    <div class="card">
+      <label class="check"><input type="checkbox">検索しても、すぐには答えが出ない？</label>
+      <label class="check"><input type="checkbox">自分が、本当に気になっている？</label>
+      <label class="check"><input type="checkbox">今週できる、小さな一歩がありそう？</label>
+      <p class="hint">全部そろわなくても大丈夫。気になったところを直してみよう</p>
+    </div>
+    <button type="button" class="btn-main" id="btnCopy" onclick="copyQuestion()">📋 コピーして、メンバールームへ</button>
+  </div>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="tools.js?v=2"></script>
+<script>
+  // 切り口を足す・直すときは、ここ。○○に、入れた言葉が入る
+  const LENSES = [
+    ['なぜ', 'なぜ○○は、いまの形になった？'],
+    ['もしも', 'もし○○がなくなったら、だれが困る？'],
+    ['はじまり', '○○は、いつ・だれが始めた？'],
+    ['くらべる', '○○は、ほかの国やほかの町ではどうなっている？'],
+    ['ちがう目', '小さな子どもやお年寄りから見た○○は？'],
+    ['裏側', '○○を支えている、見えない仕事は？'],
+    ['ふつうを疑う', '○○で「当たり前」とされていることは、本当？'],
+    ['数えてみる', '○○について、数えたり測ったりできることは？'],
+    ['かけ合わせ', '○○と、自分の好きなものを組み合わせたら？'],
+    ['困りごと', '○○で、だれかが困っていることは？'],
+    ['未来', '30年後の○○は、どうなっている？'],
+    ['自分ごと', 'なぜ自分は、○○が気になるのだろう？'],
+  ];
+  // まだ引いていないものから3枚。足りなくなったら、はじめに戻る（いま出ているものは続けて出さない）
+  function takeThree(all, used, now) {
+    let rest = all.filter(x => !used.has(x));
+    if (rest.length < 3) { used.clear(); rest = all.filter(x => !now.includes(x)); }
+    const got = shuffle(rest).slice(0, 3);
+    got.forEach(x => used.add(x));
+    return got;
+  }
+  // 入れた言葉を、関数で入れる（「$」などが、置きかえの記号として働かないように）
+  function fillWord(text, word) { return text.replace('○○', () => '「' + word + '」'); }
+
+  const used = new Set();
+  let shown = [], chosen = null, filled = '';   // filled：カードから入れた文（書きかえられていたら、上書きしない）
+  const word = () => $('word').value.trim();
+
+  function drawLenses() {
+    if (!word()) { showError('気になる言葉を入れてね。', 'btnDraw'); $('word').focus(); return; }
+    document.querySelectorAll('.error-msg').forEach(e => e.remove());
+    shown = takeThree(LENSES, used, shown);
+    chosen = null;
+    renderLenses();
+    $('rest').hidden = false;
+    $('lenses').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function renderLenses() {
+    $('lenses').replaceChildren(...shown.map(lens => {
+      const b = makeButton('lens', null, () => choose(lens));
+      b.setAttribute('aria-pressed', String(lens === chosen));
+      b.append(make('span', 'tag c-pair', lens[0]), make('span', 'q', fillWord(lens[1], word())));
+      return b;
+    }));
+  }
+  function choose(lens) {
+    chosen = lens;
+    renderLenses();
+    putQuestion();
+  }
+  function putQuestion() {
+    const box = $('question');
+    if (box.value.trim() && box.value !== filled) { showToast('書いた問いは、そのままにしました'); return; }
+    box.value = filled = fillWord(chosen[1], word());
+  }
+  $('word').addEventListener('input', () => {
+    if (!shown.length || !word()) return;
+    renderLenses();
+    if (chosen && $('question').value === filled) putQuestion();
+  });
+  $('word').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); drawLenses(); } });
+  function copyQuestion() {
+    const text = $('question').value.trim();
+    if (!text) { showError('先に、問いを書いてね。カードを押すと、もとになる文が入ります。', 'btnCopy'); return; }
+    copyToClipboard('💡 わたしの問い\n' + text, 'コピーしました！');
+  }
+</script>
+</body>
+</html>

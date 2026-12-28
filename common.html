@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>共通点さがし｜探究タウンアプリ</title>
+<!-- えらんだ人の、共通の探究タグを出す。画面に出すのは探究ネームと探究タグだけ（本名・世代・地域・誕生日は出さない）。えらんだ人の名前は、どこにも送らない -->
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline'; connect-src https://script.google.com https://*.googleusercontent.com https://aplyuvydodtifivlmcio.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="images/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { /* 端末の設定に合わせる */ }</script>
+<link rel="stylesheet" href="tools.css?v=2">
+<style>
+  .people { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .person { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 16px; font-weight: 700; background: var(--glow); border: 1px solid var(--line); border-radius: 999px; overflow-wrap: anywhere; }
+  .found { border-top: 6px solid var(--yellow); }
+  .found h2, .each h2 { font-size: 16px; line-height: 1.5; }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .tags .tag { padding: 4px 14px; font-size: 15px; }
+  .row + .row { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .row .who { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main class="container">
+  <a class="back" href="./">← 探究タウンアプリにもどる</a>
+  <h1>🔗 共通点さがし</h1>
+  <p class="subtitle">いっしょに話す人をえらぶと、共通の探究タグと、聞いてみたくなるタグが見つかります</p>
+
+  <div class="card" id="needLogin" hidden>
+    <p>先に、探究タウンアプリに入ってください。そのあとで、もう一度このページを開いてね。</p>
+    <a class="back" href="./">探究タウンアプリをひらく →</a>
+  </div>
+
+  <div id="tool" hidden>
+    <div id="fromGroups" hidden>
+      <p class="section-label">さっき分けたグループから</p>
+      <div class="chips" id="groupChips"></div>
+    </div>
+    <p class="section-label">話す人（2〜8人）</p>
+    <div class="card">
+      <div class="people" id="people"></div>
+      <button type="button" class="btn-sub" id="btnPick" onclick="pickPeople()">＋ メンバーからえらぶ</button>
+    </div>
+    <p class="note" id="message" role="status" style="margin-top:12px"></p>
+    <div class="groups-list" id="result"></div>
+    <button type="button" class="btn-sub" id="btnCopy" style="margin-top:12px" hidden onclick="copyToClipboard(commonText(found), 'Discord用にコピーしました！')">📋 Discord用コピー</button>
+  </div>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="tools.js?v=2"></script>
+<script>
+  const MAX_PEOPLE = 8;
+  let names = [], found = null;
+
+  // people = [{ name, tags }] → { all: 全員にあるタグ, some: [{ tag, who }]（2人以上・全員ではない）, only: [{ name, tags }]（その人だけ） }
+  // 全角・半角、大文字・小文字、空白の違いは同じとみなす。近い言葉（料理とお菓子づくり）は、同じにしない
+  function findCommon(people) {
+    const seen = new Map();
+    people.forEach(p => p.tags.forEach(tag => {
+      const key = tag.normalize('NFKC').toLowerCase().replace(/\s/g, '');
+      if (!seen.has(key)) seen.set(key, { tag, who: [] });
+      const who = seen.get(key).who;
+      if (!who.includes(p.name)) who.push(p.name);
+    }));
+    const list = [...seen.values()];
+    return {
+      all: list.filter(x => x.who.length === people.length).map(x => x.tag),
+      some: list.filter(x => x.who.length > 1 && x.who.length < people.length).sort((a, b) => b.who.length - a.who.length),
+      only: people.map(p => ({ name: p.name, tags: list.filter(x => x.who.length === 1 && x.who[0] === p.name).map(x => x.tag) })).filter(p => p.tags.length),
+    };
+  }
+  function commonText(f) {
+    const lines = ['🔗 **共通点さがし**'];
+    if (f.all.length) lines.push('みんなの共通点：' + f.all.join('、'));
+    f.some.forEach(x => lines.push(x.who.join('・') + '：' + x.tag));
+    f.only.forEach(p => lines.push(p.name + 'さんに聞いてみよう：' + p.tags.join('、')));
+    return lines.join('\n');
+  }
+
+  function pickPeople() {
+    if (names.length >= MAX_PEOPLE) { showToast(MAX_PEOPLE + '人までえらべます'); return; }
+    pickMembers('話す人をえらぶ', names, got => { names = names.concat(got).slice(0, MAX_PEOPLE); update(); }, MAX_PEOPLE - names.length);
+  }
+  function tagRow(who, tags, color) {
+    const row = make('div', 'row'), box = make('div', 'tags');
+    box.append(...tags.map(t => make('span', 'tag ' + color, t)));
+    if (who) row.append(make('p', 'who', who));
+    row.append(box);
+    return row;
+  }
+  function section(cls, title, rows) {
+    const card = make('div', 'card ' + cls);
+    card.append(make('h2', '', title), ...rows);
+    return card;
+  }
+  async function update() {
+    const now = names;
+    $('people').hidden = !names.length;
+    $('people').replaceChildren(...names.map(n => {
+      const b = makeButton('person', n + ' ✕', () => { names = names.filter(x => x !== n); update(); });
+      b.setAttribute('aria-label', n + 'さんを外す');
+      return b;
+    }));
+    found = null;
+    $('result').replaceChildren();
+    $('btnCopy').hidden = true;
+    $('message').textContent = names.length < 2 ? '2人以上えらぶと、共通点が出ます' : 'さがしています…';
+    if (names.length < 2) return;
+    if (!memberNames) {
+      try { memberNames = await loadMemberNames(); }
+      catch (e) { if (now === names) $('message').textContent = 'メンバーの一覧を読み込めませんでした。少し待って、このページを開き直してください'; return; }
+      if (now !== names) return;   // 待っているあいだに、えらび直した
+    }
+    // 名前が一覧に無い人（手で入れた名前など）と、同じ名前が2人いる人は、タグが分からないので外す
+    const people = [], missing = [];
+    names.forEach(n => {
+      const hit = memberNames.filter(m => m.name === n);
+      if (hit.length === 1) people.push(hit[0]); else missing.push(n);
+    });
+    $('message').textContent = missing.length ? missing.join('さん・') + 'さんは、メンバー一覧の名前と合わせられなかったので、入っていません' : '';
+    if (people.length < 2) return;
+    found = findCommon(people);
+    const cards = [];
+    if (found.all.length) cards.push(section('found', '🎉 みんなの共通点', [tagRow('', found.all, 'c-pair')]));
+    if (found.some.length) cards.push(section('each', '🤝 ここがつながっています', found.some.map(x => tagRow(x.who.join(' ・ '), [x.tag], 'c-attr4'))));
+    if (!cards.length) cards.push(section('found', '🌱 共通点は、これから見つかります', [make('p', 'hint', 'タグに書いていないだけかも。下のタグから、気になるものを聞いてみよう')]));
+    if (found.only.length) cards.push(section('each', '👀 聞いてみよう', found.only.map(p => tagRow(p.name + 'さん', p.tags, 'c-fasili'))));
+    $('result').replaceChildren(...cards);
+    $('btnCopy').hidden = !(found.all.length || found.some.length || found.only.length);
+  }
+
+  /* ==================== はじめ ==================== */
+  $('tool').hidden = !canAsk();
+  $('needLogin').hidden = canAsk();
+  if (canAsk()) {
+    // グループ分けの結果（group.html が、このタブの中だけの記憶に置いたもの）
+    const got = recall('hostGroups');
+    const groups = (Array.isArray(got) ? got : []).filter(g => g && Array.isArray(g.names) && g.names.length > 1);
+    const open = g => {
+      if (g.names.length > MAX_PEOPLE) showToast('はじめの' + MAX_PEOPLE + '人で出しています');
+      names = g.names.slice(0, MAX_PEOPLE);
+      [...$('groupChips').children].forEach((b, i) => b.setAttribute('aria-pressed', String(groups[i] === g)));
+      update();
+    };
+    $('fromGroups').hidden = !groups.length;
+    $('groupChips').replaceChildren(...groups.map(g => makeButton('chip', g.name || '参加者', () => open(g))));
+    if (groups.length) open(groups[0]); else update();
+  }
+</script>
+</body>
+</html>

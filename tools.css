@@ -1,4 +1,4 @@
-/* 「ツール」のページ（group.html・host.html）の共通の見た目 */
+/* 「ツール」のページ（group.html・host.html・question.html・common.html）の共通の見た目 */
 /* 色・角の丸み・文字は、探究タウンアプリ（index.html）にそろえる */
 :root {
   color-scheme: light dark;
@@ -87,4 +87,10 @@ dialog h2 { font-size: 17px; color: var(--head); }
 .error-msg { margin-top: 10px; padding: 12px 16px; font-size: 14px; border-radius: 16px; color: light-dark(#B3261E, #FFB4A9); background: light-dark(#FCEBEB, #45201b); }
 [hidden] { display: none !important; }
 @media (max-width: 420px) { .cols-grid { grid-template-columns: minmax(0, 1fr); } }
-.to-host { margin-top: 14px; padding: 4px 14px; }
+.to-host { margin-top: 10px; padding: 4px 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 40px; padding: 4px 16px; font-size: 14px; font-weight: 700; background: var(--card); border: 1px solid var(--line); border-radius: 999px; overflow-wrap: anywhere; }
+.chip[aria-pressed="true"] { color: var(--on-yellow); background: var(--yellow); border-color: var(--yellow); }
+.text-input { width: 100%; min-height: 44px; padding: 0 14px; font-size: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; cursor: pointer; }
+.check input { flex-shrink: 0; width: 20px; height: 20px; accent-color: #A95D17; }

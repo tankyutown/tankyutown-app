@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="images/favicon.png">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
 <script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { /* 端末の設定に合わせる */ }</script>
-<link rel="stylesheet" href="tools.css">
+<link rel="stylesheet" href="tools.css?v=2">
 </head>
 <body>
 <main class="container">
@@ -98,7 +98,8 @@
         <button type="button" class="btn-main" id="btn-decide-group" onclick="decide('group')">✅ この組み合わせで決定</button>
         <p class="hint" style="margin-top:6px">決定すると名前を記録し、次から同じ組み合わせを避けます（6か月）。試しに分けただけなら、押さなくて大丈夫です</p>
       </div>
-      <button type="button" class="btn-sub to-host" onclick="toHost('group')">🎤 このグループで進行ツールへ</button>
+      <button type="button" class="btn-sub to-host" onclick="toTool('group', 'host.html')">🎤 このグループで進行ツールへ</button>
+      <button type="button" class="btn-sub to-host" onclick="toTool('group', 'common.html')">🔗 このグループの共通点をさがす</button>
     </div>
   </div>
 
@@ -128,14 +129,15 @@
         <button type="button" class="btn-main" id="btn-decide-pair" onclick="decide('pair')">✅ この組み合わせで決定</button>
         <p class="hint" style="margin-top:6px">決定すると名前を記録し、次から同じ組み合わせを避けます（6か月）。試しに分けただけなら、押さなくて大丈夫です</p>
       </div>
-      <button type="button" class="btn-sub to-host" onclick="toHost('pair')">🎤 このペアで進行ツールへ</button>
+      <button type="button" class="btn-sub to-host" onclick="toTool('pair', 'host.html')">🎤 このペアで進行ツールへ</button>
+      <button type="button" class="btn-sub to-host" onclick="toTool('pair', 'common.html')">🔗 このペアの共通点をさがす</button>
     </div>
   </div>
 </main>
 
 <div class="toast" id="toast" role="status"></div>
 
-<script src="tools.js"></script>
+<script src="tools.js?v=2"></script>
 <script>
   /* ==================== 共通 ==================== */
 
@@ -228,14 +230,14 @@
     });
   }
 
-  // 結果を、進行ツール（話題・順番・タイマー）に渡して開く。URL には付けず、このタブの中だけの記憶に置く
-  function toHost(kind) {
-    if (!results[kind].saved && !confirm('まだ「この組み合わせで決定」を押していません。\n記録しないまま、進行ツールに進みますか？')) return;
+  // 結果を、ほかのツール（進行ツール・共通点さがし）に渡して開く。URL には付けず、このタブの中だけの記憶に置く
+  function toTool(kind, page) {
+    if (!results[kind].saved && !confirm('まだ「この組み合わせで決定」を押していません。\n記録しないまま進みますか？')) return;
     var groups = kind === 'group'
       ? currentGroups.map(function(g) { return { name: g.vc.trim() || g.name, names: g.members.map(function(m) { return m.name; }) }; })
       : currentPairs.map(function(p, i) { return { name: p.vc.trim() || 'ペア' + (i + 1), names: p.members }; });
     try { sessionStorage.setItem('hostGroups', JSON.stringify(groups)); } catch (e) { /* 渡せなくても、手で入れれば使える */ }
-    location.href = 'host.html';
+    location.href = page;
   }
 
   /* ==================== グループ分け ==================== */

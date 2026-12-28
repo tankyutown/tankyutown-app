@@ -1,4 +1,21 @@
-// 「ツール」のページ（group.html・host.html）の共通の部品。ここを変えたら、両方のページを確かめる
+// 「ツール」のページ（group.html・host.html・question.html・common.html）の共通の部品。ここを変えたら、全部のページを確かめる
+const $ = id => document.getElementById(id);
+function make(tag, cls, text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text != null) el.textContent = text;
+  return el;
+}
+function makeButton(cls, text, onclick) {
+  const b = make('button', cls, text);
+  b.type = 'button';
+  b.onclick = onclick;
+  return b;
+}
+// このタブの中だけの記憶。読み込み直しても続きから使え、タブを閉じると消える
+function remember(key, value) { try { sessionStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* 覚えられなくても使える */ } }
+function recall(key) { try { return JSON.parse(sessionStorage.getItem(key)); } catch (e) { return null; } }
+
 function showToast(msg) {
   var toast = document.getElementById('toast');
   toast.textContent = msg;
@@ -61,7 +78,7 @@ async function ask(params) {
 
 /* ==================== メンバーからえらぶ ==================== */
 
-var memberNames = null;   // 探究ネーム（読みの順）
+var memberNames = null;   // メンバー [{ name: 探究ネーム, yomi, tags: 探究タグ }]（読みの順）
 var picking = null;       // いま開いている「えらぶ」{ used, picked, box }
 
 async function loadMemberNames() {
@@ -70,13 +87,14 @@ async function loadMemberNames() {
   if (!Array.isArray(rows) || !rows.length) rows = await ask({ page: 'members' });
   if (!Array.isArray(rows)) throw new Error('members');
   var text = function(v) { return String(v == null ? '' : v).split(/\r?\n/)[0].trim(); };
-  return rows.map(function(r) { return { name: text(r['探究ネーム']), yomi: text(r['読み仮名']) }; })
+  return rows.map(function(r) { return { name: text(r['探究ネーム']), yomi: text(r['読み仮名']),
+    tags: String(r['探究タグ'] || '').split('・').map(function(x) { return x.trim(); }).filter(Boolean) }; })
     .filter(function(m) { return m.name; })
     .sort(function(a, b) { return (a.yomi || a.name).localeCompare(b.yomi || b.name, 'ja'); });
 }
 
-// えらぶ画面を開く。used：もう入れた人（出さない）。done：えらんだ名前を受け取る
-async function pickMembers(title, used, done) {
+// えらぶ画面を開く。used：もう入れた人（出さない）。done：えらんだ名前を受け取る。max：えらべる人数（無ければ何人でも）
+async function pickMembers(title, used, done, max) {
   var box = document.createElement('dialog');
   box.setAttribute('aria-label', title);
   var el = function(tag, cls, text) { var e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
@@ -88,7 +106,7 @@ async function pickMembers(title, used, done) {
   cancel.type = ok.type = 'button';
   row.append(cancel, ok);
   box.append(el('h2', '', title), search, list, row);
-  picking = { used: new Set(used), picked: new Set(), box: box };
+  picking = { used: new Set(used), picked: new Set(), box: box, max: max || Infinity };
   search.addEventListener('input', renderPicker);
   cancel.addEventListener('click', function() { box.close(); });
   ok.addEventListener('click', function() { done(Array.from(picking.picked)); box.close(); });
@@ -114,7 +132,11 @@ function renderPicker() {
     row.className = 'pick-row';
     check.type = 'checkbox';
     check.checked = picked.has(m.name);
-    check.addEventListener('change', function() { if (check.checked) picked.add(m.name); else picked.delete(m.name); count(); });
+    check.addEventListener('change', function() {
+      if (check.checked && picked.size >= picking.max) { check.checked = false; ok.textContent = 'あと' + picking.max + '人まで'; return; }
+      if (check.checked) picked.add(m.name); else picked.delete(m.name);
+      count();
+    });
     name.textContent = m.name;
     row.append(check, name);
     return row;
