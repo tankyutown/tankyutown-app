@@ -24,6 +24,18 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   assert.strictEqual(page.formatBirthday('12月3日'), page.formatBirthday('2010/12/3'));
   assert.ok(page.birthdayToNum('1月2日') < page.birthdayToNum('12月3日'));
   assert.strictEqual(page.formatBirthday(''), '非公開');
+  // トップの「今日お誕生日のメンバー」：月日が今日の人だけ。非公開・空欄は出さない
+  const born = new Function(['parseBirthdayMD', 'birthdayToNum', 'birthdayMembers'].map(pageFn).join('') + '; return birthdayMembers;')();
+  const people = ['12月28日', '1月28日', '', '非公開', '2月28日', '2月29日', '3月1日', '12月28日'].map((birthday, id) => ({ id, birthday }));
+  const on = (day) => born(people, day).map((m) => m.id);
+  assert.deepStrictEqual(on('2026-12-28'), [0, 7]);
+  assert.deepStrictEqual(on('2026-12-29'), []);
+  assert.deepStrictEqual([on('2027-02-28'), on('2027-03-01')], [[4, 5], [6]]);  // うるう年でない年は、2月29日の人も28日に出す
+  assert.deepStrictEqual([on('2028-02-28'), on('2028-02-29')], [[4], [5]]);
+  // 出すのは探究ネームだけ（本名・誕生日は出さない）。文字は innerHTML に入れない。タウンニュースのすぐ下に置く
+  const draw = pageFn('renderHomeBirthdays');
+  assert.ok(!/m\.name|m\.birthday|innerHTML/.test(draw));
+  assert.ok(/id="homeNews"><\/div>\s*<\/section>\s*<section [^>]*id="homeBirthday"[^>]* hidden>/.test(html));
   console.log('index.html: birthday OK');
 }
 
