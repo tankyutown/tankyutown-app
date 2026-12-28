@@ -173,9 +173,11 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   // カレンダーのスクロール：週はどの日からでも7日間、月はどの週の頭からでも1か月。「‹ ›」は範囲の中で動く
   {
     const code = html.slice(html.indexOf('function calMonthsWithData('), html.indexOf('// 営業日の時間（その月で'));
-    const f = new Function('todayJst', `let calView, calWeek, calTop, calDay, calLead = false, calEvents = [{ when: '2026-11-05' }, { when: '2027-01-20' }];
+    const f = new Function('todayJst', `let calView, calWeek, calTop, calDay, calLead = false, calSunday = false, calEvents = [{ when: '2026-11-05' }, { when: '2027-01-20' }, { when: '2027-03-09' }];
+      const localStorage = { setItem() {} };
       const renderCalendar = () => {}, scrollCal = d => { if (calView === 'week') calWeek = d; else calTop = d; };${code}
       return { weekDays, dowOf, monthTop, calLimits, window(top) { calTop = top; const w = monthWindow(); return [w.month, w.days[0], w.days.at(-1), w.days.length / 7]; },
+        start(top, sunday) { calTop = top; calSunday = !sunday; setWeekStart(sunday); const got = calTop; calSunday = false; return got; },
         run(state, act) { ({ calView, calWeek, calTop, calDay } = state); act({ moveCalendar, switchCalView }); return [calView, calWeek, calTop, calDay]; } };`)(() => '2026-12-30');
     assert.deepStrictEqual(['2026-12-28', '2027-01-02', '2027-01-03'].map(f.dowOf), [0, 5, 6]);
     assert.deepStrictEqual([f.weekDays('2026-12-30')[0], f.weekDays('2026-12-30')[6]], ['2026-12-30', '2027-01-05']);
@@ -193,6 +195,10 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     const goW = (calWeek, n) => f.run({ ...week, calWeek }, a => a.moveCalendar(n))[1], goM = (calTop, n) => f.run({ ...month, calTop }, a => a.moveCalendar(n))[2];
     assert.deepStrictEqual([goW('2026-12-30', 1), goW('2026-12-30', -1), goW('2026-11-04', -1), goW('2027-01-22', 1)], ['2027-01-06', '2026-12-23', '2026-11-01', '2027-01-25']);
     assert.deepStrictEqual([goM('2026-11-30', 1), goM('2026-11-30', -1), goM('2026-12-14', 1), goM('2026-12-14', -1)], ['2026-12-28', '2026-10-26', '2026-12-28', '2026-11-30']);
+    // 日曜はじまり・月曜はじまりを切り替えても、見ている月（週）は同じ。予定が先まであっても、出すのは来月の末日まで（上の calLimits）
+    assert.deepStrictEqual([f.start('2026-11-30', true), f.start('2026-11-29', false), f.start('2026-12-14', true), f.start('2026-12-13', false)], ['2026-11-29', '2026-11-30', '2026-12-13', '2026-12-14']);
+    assert.deepStrictEqual([f.start('2026-10-26', true), f.start('2026-11-01', false)], ['2026-11-01', '2026-10-26']);   // 11/1 は日曜
+    assert.ok(/calSunday = localStorage\.getItem\("calWeekStart"\) !== "mon"/.test(html) && /grid-auto-rows: max-content/.test(html));
     // 左がイベント。開いたときと、合言葉を入れたあとは、今月のカレンダー
     assert.ok(html.indexOf('id="secEvents"') < html.indexOf('id="secMembers"'));
     assert.ok(/goHome\(\);\n\}\)\(\);\n\nfetchData\(\);/.test(html) && !/"(evMode|calView)"/.test(html));
@@ -230,7 +236,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     const cut = (a, b) => html.slice(html.indexOf(a), html.indexOf(b));
     const code = cut('const CAL_STYLES = ', '// 最初の画面：今月') + cut('function startTime(', '// 「‹ ›」：月は前後の月の頭へ') + cut('// 営業日の時間（その月で', 'function renderCalendar(')
       + cut('// 画像に入れる予定と見出し', 'function drawPoster(');
-    const make = (calView, calTop = '2026-11-30', lead = false) => new Function('calEvents', 'calView', 'calTop', 'calWeek', 'todayJst', code.replace('let calLead = false;', '') + `; var calLead = ${lead}` + '; return { posterData, posterWrap, posterHeights };')([
+    const make = (calView, calTop = '2026-11-30', lead = false) => new Function('calEvents', 'calView', 'calTop', 'calWeek', 'todayJst', code.replace('let calLead = false;', '') + `; var calLead = ${lead}, calSunday = false` + '; return { posterData, posterWrap, posterHeights };')([
       { when: '2026-12-28T13:00', end: '2026-12-28T18:00', title: '営業日', style: '営業日' },
       { when: '2026-12-28T21:00', title: '限定', style: 'コミュニティ限定' }, { when: '2026-12-29', title: '不明', style: 'しらない' },
       { when: '2027-01-03T20:00', title: '公開', style: 'オンライン' }], calView, calTop, '2026-12-28', () => '2026-12-28');
