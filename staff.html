@@ -80,7 +80,7 @@ footer{max-width:1072px;margin:auto;padding:8px 16px 48px;font-size:13px;color:v
 <script>{
 try{const t=localStorage.getItem('theme');if(t=='light'||t=='dark')document.documentElement.dataset.theme=t}catch(e){}   // 探究タウンアプリで選んだライト／ダークに合わせる
 const $=i=>document.getElementById(i);
-// ── データ。合言葉が合うときだけ、GAS(tankyutown/Tankyutown の gas/stats.gs)が集計済みの数を返す
+// ── データ。合言葉が合うときだけ、GAS(tankyutown/tankyutown の gas/stats.gs)が集計済みの数を返す
 const APPS_SCRIPT_URL="https://script.google.com/macros/s/AKfycbyCP1ANo82YhaAGYbP9kk0AWbhY5HDJVmXNUZHqnleFxDIhcWjidx9dOaoQymha6qHL/exec";   // index.html と同じ Web アプリ
 const PASS_KEY='statsPass',BLANK='未記入',ABROAD='海外・その他',DEMO=location.search==='?demo';   // staff.html?demo … 架空の数字で画面を確かめる
 let M=[],L,N=0,GEN=[],REG=[],ALL={},hue={};

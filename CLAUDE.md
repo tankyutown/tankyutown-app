@@ -4,15 +4,15 @@
 「探究者DB」はシートの名前で、GAS やツールが名前で探しているので変えない。Webページの名前は「探究タウンアプリ」と書く。
 まず `README.md` を読んでください。
 作業の決まり（日本語で会話する・作業ブランチ・「mainにマージしてください」でだけマージ・秘密と個人情報の扱い）は、
-Discordのツールのリポジトリ（tankyutown/Tankyutown）の `CLAUDE.md` と同じです。
+Discordのツールのリポジトリ（tankyutown/tankyutown）の `CLAUDE.md` と同じです。
 
 - **メンバーには未成年もいる。** GAS からページに渡す列（`PUBLIC_COLUMNS`）を増やすときは、メンバーに見せてよい情報か確かめる。
 - **ページは一般公開。データは合言葉（`MEMBER_DIRECTORY_PASSPHRASE`）が合ったときだけ返す。** この確認を外したり、合言葉の前にデータやキャッシュを返したりしない。
-- データを渡す GAS は tankyutown/Tankyutown の `gas/member_directory.gs`（このリポジトリには置かない）。
+- データを渡す GAS は tankyutown/tankyutown の `gas/member_directory.gs`（このリポジトリには置かない）。
 - **合言葉を URL に付けない。** GAS へは POST（本文）で送る。合言葉のまちがいの制限（GAS の `answerWithGuard`）を通らない入り口を作らない。
-- この Apps Script のプロジェクトの `doGet`・`doPost` は GAS の `member_directory.gs` だけ。運営ツール（`page=group`）は tankyutown/Tankyutown の `gas/town_tools.gs` に回す。
-- `index.html` の「🤝 1on1に誘う」は、GAS（tankyutown/Tankyutown の `gas/one_on_one.gs`）と `page=oneonone` でやり取りする。返ってきた文は `textContent` で出す。
-- `group.html` は運営用のグループ分けツール。GAS とは `page=group`・`action=history|save|reset` でやり取りする（GAS 側は tankyutown/Tankyutown の `gas/town_tools.gs`）。合言葉は探究タウンアプリのものとは別（`TOWN_TOOLS_PASSPHRASE`）。名前は `textContent` で出す。
-- `staff.html` は運営用の統計サイト。GAS とは `page=stats` でやり取りする（GAS 側は tankyutown/Tankyutown の `gas/stats.gs`）。このリポジトリは公開なので、本物の数字を書かない。発信用の「5名未満はまとめる」を外さない。
+- この Apps Script のプロジェクトの `doGet`・`doPost` は GAS の `member_directory.gs` だけ。運営ツール（`page=group`）は tankyutown/tankyutown の `gas/town_tools.gs` に回す。
+- `index.html` の「🤝 1on1に誘う」は、GAS（tankyutown/tankyutown の `gas/one_on_one.gs`）と `page=oneonone` でやり取りする。返ってきた文は `textContent` で出す。
+- `group.html` は運営用のグループ分けツール。GAS とは `page=group`・`action=history|save|reset` でやり取りする（GAS 側は tankyutown/tankyutown の `gas/town_tools.gs`）。合言葉は探究タウンアプリのものとは別（`TOWN_TOOLS_PASSPHRASE`）。名前は `textContent` で出す。
+- `staff.html` は運営用の統計サイト。GAS とは `page=stats` でやり取りする（GAS 側は tankyutown/tankyutown の `gas/stats.gs`）。このリポジトリは公開なので、本物の数字を書かない。発信用の「5名未満はまとめる」を外さない。
 - 変えたら `node tests/page.test.js` を流す。GitHub に送ると Actions「テスト」も流れるので、結果を確かめる。ページはブラウザで開いて、偽のデータで表示を確かめる。
 - メンバーが書いた文字（名前・タグ・リンクなど）を `innerHTML` に入れるときは、必ず `escapeHtml()` を通す。リンクは http/https のものだけにする。

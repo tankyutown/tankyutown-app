@@ -1,8 +1,8 @@
 // ページ（index.html・group.html・staff.html）の表示と通信を、偽のデータで確かめる
-// 実行: node tests/page.test.js（GAS のテストは tankyutown/Tankyutown の tests/member_directory.test.js）
+// 実行: node tests/page.test.js（GAS のテストは tankyutown/tankyutown の tests/member_directory.test.js）
 const fs = require('fs');
 const assert = require('assert');
-// GAS が渡す列（tankyutown/Tankyutown の gas/member_directory.gs の PUBLIC_COLUMNS と同じ。変えるときは両方直す）
+// GAS が渡す列（tankyutown/tankyutown の gas/member_directory.gs の PUBLIC_COLUMNS と同じ。変えるときは両方直す）
 const PUBLIC_COLUMNS = [
   "入会日", "会員番号", "読み仮名", "名前", "探究ネーム", "主な活動地域", "活動地域タグ", "誕生日", "MBTI", "SNSリンク",
   "職業・取組紹介", "趣味・特技・好きなこと", "探究したいこと・やってみたいこと", "皆へ一言",

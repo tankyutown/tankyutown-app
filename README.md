@@ -16,8 +16,8 @@
 
 ## データの流れ
 
-イベント一覧は、Notion → シート「イベント一覧」「イベント種類」（tankyutown/Tankyutown の `events/event_archive.py` が毎朝書く） → GAS `getEventListJson`（`page=events`） → `index.html`。
-カレンダーは、Notion → シート「カレンダー」「カレンダーの色分け」（tankyutown/Tankyutown の `events/event_calendar.py` がイベント投稿のたびに書く） → GAS `getCalendarJson`（`page=calendar`） → `index.html`。メンバー一覧は次のとおり。
+イベント一覧は、Notion → シート「イベント一覧」「イベント種類」（tankyutown/tankyutown の `events/event_archive.py` が毎朝書く） → GAS `getEventListJson`（`page=events`） → `index.html`。
+カレンダーは、Notion → シート「カレンダー」「カレンダーの色分け」（tankyutown/tankyutown の `events/event_calendar.py` がイベント投稿のたびに書く） → GAS `getCalendarJson`（`page=calendar`） → `index.html`。メンバー一覧は次のとおり。
 
 探究者DB（スプレッドシート） → GAS `doPost` → `getMemberDirectoryJson`（`page=members`） → `index.html`
 
@@ -39,7 +39,7 @@
 - **まちがいの制限** … 10分のあいだに、ちがう言葉を30通り試されたら、その10分が終わるまで正しい合言葉でも受け付けない（`PASS_GUARD_LIMIT`。運営アラートに知らせる）。
   だれが試したかは GAS から分からないので、全員に効く。合言葉は3つ（このアプリ・グループ分け・統計サイト）を別々に数える。前に開いた端末では、覚えているメンバー一覧はそのまま見られる。
 - 合言葉は URL に付けず、POST（本文）で送る。GAS は前の版のページのために、GET も受け取る。
-- ページからの問い合わせは tankyutown/Tankyutown の `gas/member_directory.gs` の `doGet(e)`・`doPost(e)` が受け取る。この Apps Script のプロジェクトの `doGet`・`doPost` はここだけ（ほかのファイルに書かない）。`page=group` は運営ツール（tankyutown/Tankyutown の `gas/town_tools.gs`）に、`page=oneonone` は1on1のお誘いツール（同じく `gas/one_on_one.gs`）に、`page=stats` は統計サイト（同じく `gas/stats.gs`）に回す。
+- ページからの問い合わせは tankyutown/tankyutown の `gas/member_directory.gs` の `doGet(e)`・`doPost(e)` が受け取る。この Apps Script のプロジェクトの `doGet`・`doPost` はここだけ（ほかのファイルに書かない）。`page=group` は運営ツール（tankyutown/tankyutown の `gas/town_tools.gs`）に、`page=oneonone` は1on1のお誘いツール（同じく `gas/one_on_one.gs`）に、`page=stats` は統計サイト（同じく `gas/stats.gs`）に回す。
 - 合言葉は全角・半角、前後の空白の違いを区別しない。違うときは、総当たりを遅らせるため1.5秒待ってから返す。
 
 ## 直すとき
@@ -48,7 +48,7 @@
 - **誕生日** … GAS が月日だけ（例：1月2日）にして渡す（`birthdayMonthDay`）。生まれた年はページのデータに入れない。空欄・読めない書き方は空にして渡し、ページには「非公開」と出る。
 - **表示する項目を足す** … `index.html` の `FIELD_MAP`・`tests/page.test.js` の `PUBLIC_COLUMNS` と、GAS の `PUBLIC_COLUMNS` に足す。
 - **タグの絞り込み** … 検索欄の下の「タグで絞り込む」。開いたときはいつも閉じていて、押すと「活動地域タグ」「世代タグ」「探究タグ」が出る（名前はシートの見出しと同じ）。いくつでも選べて、もう一度押すと外れる（左上のロゴを押すと全部外れる）。同じ種類の中は「どれか1つでも付いている人」、種類が違うものは「両方にあてはまる人」を出す（`matchTagFilters`）。何も選んでいなければ全員を表示する。選んでいるタグは、閉じていても見出しに出る。
-- **活動地域タグ** … 探究者DBの同じ名前の列（例：🗼東京、🌆関東）をそのまま使う（Discordのメンバールームのタグと同じ列）。「、」で区切り、絵文字は省略してもよい。「なし」の人はどの地域にも入らない。並び順と絵文字は `index.html` の `REGION_TAGS`（tankyutown/Tankyutown の `member_room/member_room_tags.py` の `TAGS` と同じ）。都道府県は、検索欄に入れて探す（「主な活動地域」列を見る）。
+- **活動地域タグ** … 探究者DBの同じ名前の列（例：🗼東京、🌆関東）をそのまま使う（Discordのメンバールームのタグと同じ列）。「、」で区切り、絵文字は省略してもよい。「なし」の人はどの地域にも入らない。並び順と絵文字は `index.html` の `REGION_TAGS`（tankyutown/tankyutown の `member_room/member_room_tags.py` の `TAGS` と同じ）。都道府県は、検索欄に入れて探す（「主な活動地域」列を見る）。
 - **開いたときの表示** … 初めての端末では、カード表示・入会順（新しい順）。次からは、その端末で最後に使ったカード／マップと並び順で開く。検索とタグの絞り込みは覚えない。
 - **右上のメニュー（三本線）** … 最新の情報に更新・ライトモード／ダークモードの切り替え・運営用（`staff.html` を開く）。運営用のデータを守っているのは、リンクを隠すことではなく、統計サイトの別の合言葉（`STATS_PASSPHRASE`。GAS が確認する）。`index.html` に運営用の合言葉やデータを書かない。
 - **スマホの検索・並び順・切り替え** … 1段目に検索、2段目に並び順とカード／マップ。並び順の名前の長さが変わっても、位置と大きさは動かない。
@@ -58,10 +58,10 @@
   色は「カレンダーの色分け」の表示（コミュニティ限定＝オレンジ・オンライン＝青・リアル＝赤）。前後の月はデータのある月まで動ける。
   スマホではマスに短い題名と色の帯だけを出し、日付を押すと、その日の予定が下に並ぶ。予定を押すと詳細（告知済の回は説明とフライヤーも）。
   「月／週」で、1か月と1週間を切り替える（最後に見たほうを覚える）。週間表示は月曜から日曜までを1日1段で並べ、どの幅でも同じ形。切り替えると、えらんだ日のある週・月が出る。
-  未投稿の予定も出る（Notion の題名が途中でも、そのまま）。決めごとは tankyutown/Tankyutown の decisions #50。
+  未投稿の予定も出る（Notion の題名が途中でも、そのまま）。決めごとは tankyutown/tankyutown の decisions #50。
 - **カレンダーを画像にする** … カレンダーの「🖼️ 画像にする」で、見ている月・週を PNG にして、コピー・保存できる（`drawPoster`）。正方形 1080×1080・縦長 1080×1350（インスタ用）・横長 1920×1080（スライド用）。
   端末の中だけで作り、どこにも送らない。ダークモードでも明るい配色で、雰囲気は `staff.html` の発信用の画像とそろえる。文字は、予定が全部入るいちばん大きいサイズを自動で選ぶ。長い題名は「…」、入りきらない予定は「ほか○件」になる。
-  「コミュニティ限定の予定も入れる」を外すと、その予定を除いて作る。決めごとは tankyutown/Tankyutown の decisions #61。
+  「コミュニティ限定の予定も入れる」を外すと、その予定を除いて作る。決めごとは tankyutown/tankyutown の decisions #61。
 - **マップの高さ** … スマホでは画面の残りの高さに合わせ、上下にスクロールしなくても全部見えるようにする（`body.map-mode`）。
 - **マップの操作** … スマホでは、指1本で移動、指2本で拡大・縮小（マップの中だけ。ブラウザの拡大は `touch-action: none` と `preventDefault` で止めている）。
 - **新メンバーの🔰** … 探究者DBの「新メンバータグ」列（Discordのツールが、入会から3か月のあいだ毎朝記入する）が空でない人のアイコンの左上に付ける。「新メンバー」という言葉は出さない。
@@ -72,23 +72,23 @@
 - **人に見せる用の画面（QRコード）** … 「QRコードを表示」を押すと、画面いっぱいに出る。メンバー以外の人に見せることもあるので、**探究ネーム・探究タグ・QRコードだけ**にする（本名・写真・世代・誕生日は足さない）。QRコードは `thread_url` からその端末の中で作る（画像の保存や作り直しは要らない。リンクを外部のQR作成サービスに送らない）。ダークモードでも白地に黒のまま（読み取れなくなるため）。
 - **スマホのカード** … 幅600px以下では、横に2人ずつ並べ、カードの中は左にアイコン、右に探究ネーム・本名・世代タグを中央ぞろえで並べる（探究タグは出さない。詳細のポップアップで見られる）。
 - **スマホのポップアップ** … 幅600px以下では画面の下から出し、高さを画面の78%までにして、上に暗い余白を必ず残す（そこをタップすると閉じる）。閉じるボタンはスクロールしても右上に残る。スマホの「戻る」やEscキーでも閉じる。いちばん上まで戻っているときは、下にフリックしても閉じる（`setUpPopupSwipe`。途中まで読み進めているときは、ふつうのスクロールになる）。
-- **休会・退会の印を変える** … tankyutown/Tankyutown の `gas/member_directory.gs`・`index.html` の `INACTIVE_MARKS` と、
-  Discordのツール（tankyutown/Tankyutown の `member_room/member_room.py` の `WITHDRAWN_MARKS`・`LEAVE_MARKS`）を全部直す。
-- **GAS を直したら** … tankyutown/Tankyutown の `gas/member_directory.gs` の中身を Apps Script のエディタのファイル `member_directory` に丸ごと貼り替えて保存し、
+- **休会・退会の印を変える** … tankyutown/tankyutown の `gas/member_directory.gs`・`index.html` の `INACTIVE_MARKS` と、
+  Discordのツール（tankyutown/tankyutown の `member_room/member_room.py` の `WITHDRAWN_MARKS`・`LEAVE_MARKS`）を全部直す。
+- **GAS を直したら** … tankyutown/tankyutown の `gas/member_directory.gs` の中身を Apps Script のエディタのファイル `member_directory` に丸ごと貼り替えて保存し、
   「デプロイ」→「デプロイを管理」→ 鉛筆マーク →「バージョン：新バージョン」→「デプロイ」（URLは変わらない）。
   反映まで、GAS のキャッシュで最大5分かかる。
 
 ## 1on1のお誘い（`index.html` のポップアップ）
 
-- メンバーの詳細を開くと「🤝 1on1に誘う」。自分の探究ネーム・理由（任意）・口調をえらぶと、GAS（tankyutown/Tankyutown の `gas/one_on_one.gs`）が
+- メンバーの詳細を開くと「🤝 1on1に誘う」。自分の探究ネーム・理由（任意）・口調をえらぶと、GAS（tankyutown/tankyutown の `gas/one_on_one.gs`）が
   Claude で「お誘いの下書き」と「話題を3つ」をつくって返す。送るのは本人（コピーして相手のメンバールームへ）。
 - GAS には `page=oneonone`・`action=draft|bridge`・`pass`・`target`（相手の会員番号）・`self`（自分の会員番号）・`reason`・`tone` を POST で送る。合言葉は探究タウンアプリと同じ。
-- 使うたびに運営アラートチャンネルに知らせが届く。AI に送る情報・オプトアウト（シートの `AI利用` 列）などの決めごとは tankyutown/Tankyutown の docs/decisions.md #31。
+- 使うたびに運営アラートチャンネルに知らせが届く。AI に送る情報・オプトアウト（シートの `AI利用` 列）などの決めごとは tankyutown/tankyutown の docs/decisions.md #31。
 - 返ってきた文は `textContent` で出す（innerHTML に入れない）。
 
 ## グループ分けツール（`group.html`・運営用）
 - 開くと運営の合言葉を聞かれる（GAS のスクリプト プロパティ `TOWN_TOOLS_PASSPHRASE`。探究タウンアプリの合言葉とは別）。一度入れるとその端末に保存される。
-- グループ分けはブラウザの中だけで行う。ランダム1on1の「前にペアになった人を避ける」ための履歴は、GAS（tankyutown/Tankyutown の `gas/town_tools.gs`）が
+- グループ分けはブラウザの中だけで行う。ランダム1on1の「前にペアになった人を避ける」ための履歴は、GAS（tankyutown/tankyutown の `gas/town_tools.gs`）が
   スプレッドシートの「ペア履歴」シートに1組1行で持つ。「履歴をリセット」はシートに「--- リセット ---」の行を足す（その行を消せば元に戻る）。
 - 画面を直すときは `group.html` を直して main に入れるだけ（GAS の貼り替えは要らない）。
 
@@ -97,10 +97,10 @@
 - 合言葉の画面には「運営用」とだけ出し、「統計」という言葉は使わない（タブの名前も。依頼者の希望）。合言葉が合うと「探究タウンの統計」に変わる。明るさは探究タウンアプリで選んだものに合わせる。
 - 見た目（色・まるい角・影・文字）は `index.html` にそろえる。開いたときは「発信用」「全期間」を出す。
 - 合言葉は GAS のスクリプト プロパティ `STATS_PASSPHRASE`（探究タウンアプリの合言葉とは別）。一度入れるとその端末に保存される。
-- GAS（tankyutown/Tankyutown の `gas/stats.gs`）が集計した数だけを `page=stats` で受け取る（合言葉は POST で送る）。名前などは届かない。
+- GAS（tankyutown/tankyutown の `gas/stats.gs`）が集計した数だけを `page=stats` で受け取る（合言葉は POST で送る）。名前などは届かない。
 - 並べ方は `GROUPS` に書く。「発信用」はメンバー数（会員数・入退会・世代・活動拠点・継続率）とイベント数、「運営用」は発信用に無いものだけを、メンバー数（入会者の世代）・イベント数（参加人数）・タウンニュースに分けて出す。統計を足すときは `CH`／`OPS` に作り、`GROUPS` に名前を足す（発信用に足すときは運営に確かめる）。
 - 「発信用」の画像は3サイズ（`SIZE`）。正方形 1080×1080・縦長 1080×1350（4:5）は Instagram 用、横長 1920×1080（16:9）はスライド用。
   - Instagram のプロフィールの一覧では左右が欠けることがあるので、正方形・縦長の見出し・数字・名前は中央の `SAFE` の幅に収める。
   - 横長は、縮めて貼っても読めるよう、左に見出しと数字、右に大きなグラフを置く。
-- 「発信用」の画像は、5名未満の項目をほかの項目とまとめて作る（tankyutown/Tankyutown の docs/decisions.md #36。外さない）。
+- 「発信用」の画像は、5名未満の項目をほかの項目とまとめて作る（tankyutown/tankyutown の docs/decisions.md #36。外さない）。
 - `staff.html?demo` で、架空の数字の画面を確かめられる。画面を直すときは `staff.html` を直して main に入れるだけ。

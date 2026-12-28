@@ -570,7 +570,7 @@ body {
 .show-qr canvas { display: block; margin: 0 auto; width: min(72vw, 48vh, 300px); min-width: 180px; height: auto; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); image-rendering: pixelated; }
 .show-note { margin-top: 16px; font-size: 13px; color: var(--text-muted); }
 .show-close { position: fixed; top: 16px; right: 16px; padding: 8px 16px; font: inherit; font-size: 13px; font-weight: 700; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-pill); cursor: pointer; }
-/* 1on1のお誘い（gas/one_on_one.gs は tankyutown/Tankyutown にある） */
+/* 1on1のお誘い（gas/one_on_one.gs は tankyutown/tankyutown にある） */
 .ooo-panel { display: none; margin: 0 0 1rem; padding: 12px; border: 1px solid var(--accent-mid); border-radius: var(--radius); background: var(--accent-light); font-size: 13px; color: var(--text); }
 .ooo-panel.show { display: block; }
 .ooo-panel label { display: block; font-size: 11px; font-weight: 700; color: var(--accent); margin: 8px 0 2px; }
@@ -1219,7 +1219,7 @@ body.events-mode { height: auto !important; }
 <script>
 // Sheetsのヘッダー名 → ページ内で使う項目名の対応
 // ヘッダー名はSpreadsheet1行目の表記と完全に一致させること
-// ※ 項目を足すときは、GAS（tankyutown/Tankyutown の gas/member_directory.gs）の PUBLIC_COLUMNS にも足す（GASが渡す列だけが届く）
+// ※ 項目を足すときは、GAS（tankyutown/tankyutown の gas/member_directory.gs）の PUBLIC_COLUMNS にも足す（GASが渡す列だけが届く）
 const FIELD_MAP = {
   "入会日":   "joined",
   "会員番号": "memberNo",   // 入会順の並び替えに使う（画面には出さない）
@@ -1294,7 +1294,7 @@ function splitLocTags(loc) {
     String(loc || "").split(/[・、,，\/／]+/).map(t => normalizeLoc(t.trim())).filter(Boolean)
   )];
 }
-// 探究者DBの「活動地域タグ」「世代タグ」列。並び順と絵文字は、Discordのツール（tankyutown/Tankyutown の
+// 探究者DBの「活動地域タグ」「世代タグ」列。並び順と絵文字は、Discordのツール（tankyutown/tankyutown の
 // member_room/member_room_tags.py の TAGS）と同じ。ここに無い名前がシートにあれば、書かれたまま最後に並べる
 const REGION_TAGS = ["❄️北海道・東北", "🌆関東", "🗼東京", "🏯中部・近畿", "🍋中国・四国", "🌺九州・沖縄", "🌍日本以外"];
 const GEN_TAGS = ["🎒小学生", "🖊️中学生", "🏫高校生", "🎓大学生・学生", "🧑社会人・大人"];
@@ -1452,7 +1452,7 @@ async function fetchData() {
 // ---- 在籍していない人の判定 ----
 // 「休会・退会」列（探究者DB）の1文字目が、次の印のどれかなら表示しない
 //   ×：退会　△：休会　〇：以前の印（休会・退会の区別なし。書き換えが済むまでの間も表示しない）
-// ※ 同じ印の一覧が、GAS（tankyutown/Tankyutown の gas/member_directory.gs）と Discordのツール（tankyutown/Tankyutown の member_room/member_room.py）にもある。変えるときは全部直す
+// ※ 同じ印の一覧が、GAS（tankyutown/tankyutown の gas/member_directory.gs）と Discordのツール（tankyutown/tankyutown の member_room/member_room.py）にもある。変えるときは全部直す
 const INACTIVE_MARKS = "×✕✖╳△▲〇○◯●";
 function isInactive(value) {
   const c = String(value || "").trim().charAt(0);
@@ -1475,7 +1475,7 @@ function processMemberRows(rows) {
       }
     }
     // 休会・退会の印。見出しを「休会？」から「休会・退会」に変えた途中でも動くよう、両方を見る
-    // ※ GAS（tankyutown/Tankyutown の gas/member_directory.gs）でも休会・退会の人は除いているので、ここは念のための二重チェック
+    // ※ GAS（tankyutown/tankyutown の gas/member_directory.gs）でも休会・退会の人は除いているので、ここは念のための二重チェック
     m.onLeave = String(row["休会・退会"] ?? row["休会？"] ?? "").trim();
     // 主な活動地域は「・」区切りで複数登録できる（探究タグと同じ書式）
     m.locTags = splitLocTags(m.loc);
@@ -2326,8 +2326,8 @@ function roomUrl(value) {
 
 // ---- 1on1のお誘い ----
 // 相手の紹介から、AI（Claude）で「お誘いの下書き」と「話題を3つ」をつくる。送るのは本人が自分で行う。
-// 下書きは GAS（tankyutown/Tankyutown の gas/one_on_one.gs）がつくる。使うと運営アラートチャンネルに知らせが届く。
-// 決めごとは tankyutown/Tankyutown の docs/decisions.md #31。
+// 下書きは GAS（tankyutown/tankyutown の gas/one_on_one.gs）がつくる。使うと運営アラートチャンネルに知らせが届く。
+// 決めごとは tankyutown/tankyutown の docs/decisions.md #31。
 const OOO_SELF_KEY = "oneOnOneSelf";
 let oooTarget = null;
 
@@ -2610,7 +2610,7 @@ setUpPopupSwipe(document.getElementById("calImgPopup"), closeCalImage);
 
 // ============================================================
 // イベント一覧：種類のカード → 過去の回の一覧 → 1回分の詳細
-// データは、開いたときに GAS（tankyutown/Tankyutown の gas/member_directory.gs の page=events）から受け取る。端末には保存しない
+// データは、開いたときに GAS（tankyutown/tankyutown の gas/member_directory.gs の page=events）から受け取る。端末には保存しない
 // ============================================================
 let currentSection = "members";
 let eventKinds = null;  // 受け取った種類の一覧。まだなら null
@@ -2808,7 +2808,7 @@ function closeEvent() {
 
 // ============================================================
 // カレンダー：月ごとのマス目か、1週間の一覧に、Notion の予定を並べる（探究横丁の営業日・休業日も）
-// データは GAS（tankyutown/Tankyutown の gas/member_directory.gs の page=calendar）から受け取る。端末には保存しない
+// データは GAS（tankyutown/tankyutown の gas/member_directory.gs の page=calendar）から受け取る。端末には保存しない
 // 色分け（style）：コミュニティ限定・オンライン・リアル・営業日・休業日（シート「カレンダーの色分け」で運営が決める）
 // ============================================================
 let evMode = localStorage.getItem("evMode") === "kinds" ? "kinds" : "calendar";
