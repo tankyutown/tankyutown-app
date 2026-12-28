@@ -972,8 +972,7 @@ body.events-mode { height: auto !important; }
 .cal-stick .cal-head { margin-bottom: 0; }
 @media (max-height: 500px) { .cal-stick { position: static; } }
 .cal-week-legend { margin-bottom: 14px; }
-.cal-week-month { padding: 8px 14px; border-top: 1px solid var(--border); background: var(--map-bg); color: var(--accent); font: 700 14px var(--font-display); }
-.cal-week-month:first-child { border-top: 0; }
+.cal-week-month { margin-bottom: -4px; color: var(--accent); font: 700 12px/1.2 var(--font-display); }
 .cal-range { display: flex; align-items: baseline; gap: 6px; font: 900 32px/1 var(--font-display); color: var(--text); letter-spacing: -0.02em; white-space: nowrap; }
 .cal-range small { font-size: 18px; color: var(--text-muted); }
 .cal-week { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
@@ -3102,9 +3101,9 @@ function weekList(byDay) {
   const box = evEl("div", "cal-week"), today = todayJst(), end = shiftDay(weekLimits().last, 6);
   for (let day = calFrom; day <= end; day = shiftDay(day, 1)) {
     const i = dowOf(day);
-    if (day !== calFrom && day.endsWith("-01")) box.append(evEl("div", "cal-week-month", `${+day.slice(5, 7)}月`));
     const row = evEl("div", "cal-week-day" + (day === today ? " today" : ""));
     const date = evEl("div", "cal-week-date" + (i === 5 ? " sat" : i === 6 ? " sun" : ""));
+    if (day.endsWith("-01")) date.append(evEl("span", "cal-week-month", `${+day.slice(5, 7)}月`)); // 月の変わり目も区切らず、1日の上に小さく書くだけ
     date.append(evEl("span", "cal-week-num", String(+day.slice(8))), evEl("span", "cal-week-dow", "月火水木金土日"[i]));
     const items = evEl("div", "cal-week-items"), list = byDay[day] || [];
     items.append(...dayItems(list));
