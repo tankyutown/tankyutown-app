@@ -56,6 +56,19 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     assert.deepStrictEqual(got.flat().sort(), names);   // 全員が1回ずつ
     assert.deepStrictEqual(got.map(g => g.length).filter(x => x !== 2), n % 2 ? [3] : []);
   }
+  // 属性ごとの人数も、グループ全体の人数も、差は1人まで。全員が1回ずつ入る
+  const spread = new Function(fn('shuffle') + fn('spread') + '; return spread;')();
+  const even = (list) => Math.max(...list) - Math.min(...list) <= 1;
+  for (let t = 0; t < 2000; t++) {
+    const groups = Array.from({ length: 1 + t % 8 }, (_, i) => ({ members: [{ name: 'f' + i, col: 'fasili' }] }));
+    const cols = ['attr1', 'attr2', 'attr3', 'attr4', 'fasili'];
+    let total = groups.length;
+    for (const c of cols) { const n = Math.floor(Math.random() * 10); total += n; spread(groups, Array.from({ length: n }, (_, i) => c + '-' + i), c); }
+    assert.ok(even(groups.map(g => g.members.length)));
+    for (const c of cols) assert.ok(even(groups.map(g => g.members.filter(m => m.col === c).length)));
+    assert.strictEqual(new Set(groups.flatMap(g => g.members.map(m => m.name))).size, total);
+    groups.forEach((g, i) => assert.strictEqual(g.members[0].name, 'f' + i));   // 進行役が先頭
+  }
   console.log('group.html: OK');
 }
 

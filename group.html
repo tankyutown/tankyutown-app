@@ -260,6 +260,16 @@
     document.getElementById('group-count-val').textContent = groupCount;
   }
 
+  // 同じ属性がいちばん少ないグループ、その中で人数がいちばん少ないグループに、1人ずつ入れる（同じならくじ引き）。
+  // こうすると、属性ごとの人数も、グループ全体の人数も、差は1人までになる
+  function spread(groups, names, col) {
+    var same = function(g) { return g.members.filter(function(m) { return m.col === col; }).length; };
+    shuffle(names).forEach(function(name) {
+      shuffle(groups).sort(function(a, b) { return same(a) - same(b) || a.members.length - b.members.length; })[0]
+        .members.push({ name: name, col: col });
+    });
+  }
+
   function doGrouping() {
     var fasilis = getNames('fasili');
     if (fasilis.length === 0) { showError('ファシリを1人以上入力してください。', 'btn-generate'); return; }
@@ -275,16 +285,8 @@
       return { name: name + 'グループ', vc: '', members: [{ name: name, col: 'fasili' }] };
     });
 
-    ['attr1','attr2','attr3','attr4'].forEach(function(key) {
-      var attrMembers = shuffle(getNames(key));
-      attrMembers.forEach(function(name, i) {
-        groups[i % groupCount].members.push({ name: name, col: key });
-      });
-    });
-
-    shuffle(remainingFasili).forEach(function(name, i) {
-      groups[i % groupCount].members.push({ name: name, col: 'fasili' });
-    });
+    ['attr1','attr2','attr3','attr4'].forEach(function(key) { spread(groups, getNames(key), key); });
+    spread(groups, remainingFasili, 'fasili');
 
     currentGroups = groups;
     renderResult(groups);
