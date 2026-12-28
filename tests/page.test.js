@@ -170,11 +170,12 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     console.log('index.html: events OK');
   }
 
-  // カレンダーの週間表示：今日から7日間。月・年をまたいでも7日そろう
+  // カレンダーの週間表示：今日から。月・年をまたいでも7日そろう。「‹ ›」は範囲の中で7日ずつ動く
   {
-    const code = html.slice(html.indexOf('function shiftMonth('), html.indexOf('// 営業日の時間（その月で'));
-    const f = new Function('todayJst', `let calView, calWeek, calMonth, calDay; const renderCalendar = () => {};${code}
-      return { weekDays, dowOf, run(state, act) { ({ calView, calWeek, calMonth, calDay } = state); act({ moveCalendar, switchCalView }); return [calView, calWeek, calMonth, calDay]; } };`)(() => '2026-12-30');
+    const code = html.slice(html.indexOf('function calMonthsWithData('), html.indexOf('// 営業日の時間（その月で'));
+    const f = new Function('todayJst', `let calView, calWeek, calFrom, calMonth, calDay, calEvents = [{ when: '2026-11-05' }, { when: '2027-01-20' }];
+      const renderCalendar = () => {}, showCalendarTop = () => {}, scrollToDay = d => { calWeek = d; };${code}
+      return { weekDays, dowOf, run(state, act) { ({ calView, calWeek, calMonth, calDay } = state); calFrom = state.calFrom || calWeek; act({ moveWeek, switchCalView }); return [calView, calWeek, calMonth, calDay]; } };`)(() => '2026-12-30');
     assert.deepStrictEqual(['2026-12-28', '2027-01-02', '2027-01-03'].map(f.dowOf), [0, 5, 6]);
     assert.deepStrictEqual([f.weekDays('2026-12-30')[0], f.weekDays('2026-12-30')[6]], ['2026-12-30', '2027-01-05']);
     const month = { calView: 'month', calWeek: '', calMonth: '2026-12', calDay: '2026-12-09' };
@@ -183,8 +184,10 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     assert.strictEqual(f.run({ ...month, calMonth: '2027-01', calDay: '' }, a => a.switchCalView('week'))[1], '2027-01-01');
     const week = { calView: 'week', calWeek: '2026-12-30', calMonth: '2026-12', calDay: '2026-12-30' };
     assert.deepStrictEqual(f.run(week, a => a.switchCalView('month')), ['month', '2026-12-30', '2026-12', '2026-12-30']);
-    assert.deepStrictEqual(f.run(week, a => a.moveCalendar(1)), ['week', '2027-01-06', '2026-12', '']);
-    assert.deepStrictEqual(f.run({ ...week, calWeek: '2027-01-06' }, a => a.moveCalendar(-1)), ['week', '2026-12-30', '2026-12', '2026-12-30']);
+    const go = (calWeek, n, calFrom = '2026-12-30') => f.run({ ...week, calWeek, calFrom }, a => a.moveWeek(n))[1];
+    assert.deepStrictEqual([go('2026-12-30', 1), go('2027-01-06', -1), go('2027-01-02', -1)], ['2027-01-06', '2026-12-30', '2026-12-30']);
+    assert.strictEqual(go('2027-01-22', 1), '2027-01-25');                              // 最後は 1/25〜1/31
+    assert.deepStrictEqual([go('2026-12-30', -1), go('2026-11-04', -1, '2026-11-04')], ['2026-12-23', '2026-11-01']); // 今日より前は「‹」で
     assert.strictEqual(f.run({ ...week, calWeek: '2027-01-06', calDay: '' }, a => a.switchCalView('month'))[2], '2027-01');
     // 左がイベント。開いたときと、合言葉を入れたあとは、今月のカレンダー
     assert.ok(html.indexOf('id="secEvents"') < html.indexOf('id="secMembers"'));
