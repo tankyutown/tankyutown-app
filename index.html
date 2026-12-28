@@ -1311,6 +1311,7 @@ function splitSheetTags(value, known) {
 
 // ---- データ取得 ----
 const MEMBER_CACHE_KEY = "memberDirectoryCache";
+const CAL_CACHE_KEY = "calendarCache"; // カレンダーの予定（メンバー一覧と同じく、合言葉が変わったら消す）
 // 合言葉（一度入れたら、この端末に覚えておく。合言葉が変わったら、もう一度聞く）
 const PASS_STORAGE_KEY = "memberDirectoryPass";
 
@@ -1347,6 +1348,7 @@ function setPassBusy(busy) {
 // 合言葉の画面を出す
 function showPassGate(kind) {
   localStorage.removeItem(MEMBER_CACHE_KEY);
+  localStorage.removeItem(CAL_CACHE_KEY);
   document.documentElement.classList.add("locked");
   setPassBusy(false);
   setPassError(kind);
@@ -1425,6 +1427,7 @@ async function fetchData() {
         return;
       }
       localStorage.removeItem(MEMBER_CACHE_KEY);
+      localStorage.removeItem(CAL_CACHE_KEY);
       if (err === "wrong_passphrase") {
         // 前に表示したデータを画面から消すため、読み込み直して合言葉の画面を出す
         localStorage.removeItem(PASS_STORAGE_KEY);
@@ -1440,6 +1443,7 @@ async function fetchData() {
     }
     localStorage.setItem(MEMBER_CACHE_KEY, JSON.stringify(rows));
     processMemberRows(rows);
+    if (evMode === "calendar" && !calFresh) loadCalendar(); // カレンダーも先に受け取っておく（イベントを開いたときに待たせない）
   } catch(e) {
     if (!cached) {
       document.getElementById("cardGrid").innerHTML = '<div class="state-msg">データの読み込みに失敗しました。<br>Apps ScriptのURLとデプロイ設定を確認してください。</div>';
@@ -2660,6 +2664,7 @@ async function loadEvents() {
   if (data.error === "wrong_passphrase") { // 合言葉が変わった。fetchData と同じく、合言葉の画面からやり直す
     localStorage.removeItem(PASS_STORAGE_KEY);
     localStorage.removeItem(MEMBER_CACHE_KEY);
+    localStorage.removeItem(CAL_CACHE_KEY);
     sessionStorage.setItem("passGateMessage", "changed");
     location.reload();
     return;
@@ -2808,11 +2813,13 @@ function closeEvent() {
 
 // ============================================================
 // カレンダー：月ごとのマス目か、1週間の一覧に、Notion の予定を並べる（探究横丁の営業日・休業日も）
-// データは GAS（tankyutown/tankyutown の gas/member_directory.gs の page=calendar）から受け取る。端末には保存しない
+// データは GAS（tankyutown/tankyutown の gas/member_directory.gs の page=calendar）から受け取る。すぐ出せるように端末にも覚えておく
 // 色分け（style）：コミュニティ限定・オンライン・リアル・営業日・休業日（シート「カレンダーの色分け」で運営が決める）
 // ============================================================
 let evMode = localStorage.getItem("evMode") === "kinds" ? "kinds" : "calendar";
 let calEvents = null;   // 受け取った予定。まだなら null
+let calFresh = false;   // 開いてから、最新を受け取ったか（端末に覚えていた予定だけなら false）
+let calLoading = false; // 受け取っている途中か
 let calMonth = "";      // 表示している月 "2026-12"
 let calView = localStorage.getItem("calView") === "week" ? "week" : "month"; // 月／週
 let calWeek = "";       // 週間表示で見ている週の月曜日 "2026-12-28"
@@ -2837,49 +2844,57 @@ function switchEvMode(mode) {
   else setHeaderCount("events", kindsCount);
 }
 function showCalendarMode() {
-  if (!calEvents) loadCalendar();
-  else renderCalendar();
+  if (calEvents) renderCalendar();
+  if (!calFresh) loadCalendar();
 }
 function todayJst() {
   return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 }
-async function loadCalendar() {
-  const view = document.getElementById("viewCalendar");
-  const say = text => { view.replaceChildren(evEl("div", "state-msg", text)); };
-  const pass = localStorage.getItem(PASS_STORAGE_KEY);
-  if (!pass) return; // 合言葉の画面が出ている
-  say("カレンダーを読み込んでいます…");
-  setHeaderCount("events", "読み込み中…");
-  let data;
-  try {
-    data = await askGas({ page: "calendar", pass });
-  } catch (e) {
-    setHeaderCount("events", "");
-    say("読み込めませんでした。通信の状態を確かめて、右上のメニューの「最新の情報に更新」を押してください。");
-    return;
-  }
-  if (data.error === "wrong_passphrase") { // 合言葉が変わった。fetchData と同じく、合言葉の画面からやり直す
-    localStorage.removeItem(PASS_STORAGE_KEY);
-    localStorage.removeItem(MEMBER_CACHE_KEY);
-    sessionStorage.setItem("passGateMessage", "changed");
-    location.reload();
-    return;
-  }
-  if (data.error === "too_many_attempts") {
-    setHeaderCount("events", "休止中");
-    say(PASS_MESSAGES.too_many_attempts);
-    return;
-  }
-  if (!Array.isArray(data.events)) {
-    setHeaderCount("events", "準備中");
-    say("カレンダーは準備中です。もうしばらくお待ちください。");
-    return;
-  }
-  calEvents = data.events.filter(ev => /^\d{4}-\d{2}-\d{2}/.test(ev.when || ""));
+// 受け取った予定を使う。見ている月・週・日は変えない（まだ決まっていなければ今日のところ）
+function useCalendar(events) {
+  calEvents = events.filter(ev => /^\d{4}-\d{2}-\d{2}/.test(ev.when || ""));
   if (!calMonth) calMonth = todayJst().slice(0, 7);
   if (!calDay) calDay = todayJst();
   if (!calWeek) calWeek = mondayOf(todayJst());
   if (evMode === "calendar" && currentSection === "events") renderCalendar();
+}
+// 前に受け取った予定が端末にあれば、すぐに出す。そのあと裏で最新を受け取り、変わっていたら入れ替える（メンバー一覧と同じ）
+async function loadCalendar() {
+  const view = document.getElementById("viewCalendar");
+  const pass = localStorage.getItem(PASS_STORAGE_KEY);
+  if (!pass) return; // 合言葉の画面が出ている
+  let saved = localStorage.getItem(CAL_CACHE_KEY);
+  if (!calEvents && saved) {
+    try { useCalendar(JSON.parse(saved)); } catch (e) { saved = null; /* 壊れていれば、ふつうに受け取る */ }
+  }
+  const say = (text, count) => { if (calEvents) return; view.replaceChildren(evEl("div", "state-msg", text)); setHeaderCount("events", count); };
+  say("カレンダーを読み込んでいます…", "読み込み中…");
+  if (calLoading) return; // もう受け取っている途中
+  calLoading = true;
+  let data;
+  try {
+    data = await askGas({ page: "calendar", pass });
+  } catch (e) {
+    say("読み込めませんでした。通信の状態を確かめて、右上のメニューの「最新の情報に更新」を押してください。", "");
+    return;
+  } finally {
+    calLoading = false;
+  }
+  if (data.error === "wrong_passphrase") { // 合言葉が変わった。fetchData と同じく、合言葉の画面からやり直す
+    localStorage.removeItem(PASS_STORAGE_KEY);
+    localStorage.removeItem(MEMBER_CACHE_KEY);
+    localStorage.removeItem(CAL_CACHE_KEY);
+    sessionStorage.setItem("passGateMessage", "changed");
+    location.reload();
+    return;
+  }
+  if (data.error === "too_many_attempts") { say(PASS_MESSAGES.too_many_attempts, "休止中"); return; }
+  if (!Array.isArray(data.events)) { say("カレンダーは準備中です。もうしばらくお待ちください。", "準備中"); return; }
+  calFresh = true;
+  const json = JSON.stringify(data.events);
+  if (calEvents && json === saved) return; // 変わっていなければ、描き直さない
+  try { localStorage.setItem(CAL_CACHE_KEY, json); } catch (e) { /* 覚えられなくても表示はできる */ }
+  useCalendar(data.events);
 }
 // 「2026-12-20T21:00」→「21:00」。時刻が無ければ ""
 function startTime(ev) { return (ev.when.match(/T(\d{2}:\d{2})/) || [])[1] || ""; }
@@ -3433,6 +3448,7 @@ function handleOverlayClick(e) { if(e.target===document.getElementById("overlay"
 // ---- キャッシュクリア＆再読み込み ----
 function clearCacheAndReload() {
   localStorage.removeItem(MEMBER_CACHE_KEY);
+  localStorage.removeItem(CAL_CACHE_KEY);
   localStorage.removeItem(MAP_CACHE_KEY);
   mapInitialized = false;
   basePositions = {};
@@ -3440,6 +3456,7 @@ function clearCacheAndReload() {
   setHeaderCount("members", "読み込み中…");
   eventKinds = null;
   calEvents = null;
+  calFresh = false;
   if (currentSection === "events") { if (evMode === "calendar") loadCalendar(); else loadEvents(); }
   fetchData();
 }

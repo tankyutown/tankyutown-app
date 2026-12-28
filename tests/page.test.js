@@ -188,6 +188,32 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     console.log('index.html: calendar week OK');
   }
 
+  // カレンダーの読み込み：端末に覚えた予定をすぐ出し、裏で最新に入れ替える。合言葉が変わったら消す
+  {
+    const code = html.slice(html.indexOf('function useCalendar('), html.indexOf('// 「2026-12-20T21:00」→「21:00」。'));
+    const run = async (saved, answer) => {
+      const store = { pass: 'x', mem: '[]', ...(saved ? { cal: JSON.stringify(saved) } : {}) }, log = [];
+      const localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } };
+      await new Function('localStorage', 'askGas', 'log', `let calEvents = null, calFresh = false, calLoading = false, calMonth = '', calDay = '', calWeek = '', evMode = 'calendar', currentSection = 'events';
+        const PASS_STORAGE_KEY = 'pass', MEMBER_CACHE_KEY = 'mem', CAL_CACHE_KEY = 'cal', PASS_MESSAGES = { too_many_attempts: '10分' }, sessionStorage = { setItem() {} }, location = { reload() { log.push('reload'); } };
+        const document = { getElementById: () => ({ replaceChildren: t => log.push(t) }) }, evEl = (a, b, t) => t, setHeaderCount = () => {}, todayJst = () => '2026-12-28', mondayOf = d => d;
+        const renderCalendar = () => log.push(calEvents.map(e => e.title).join());${code}; return loadCalendar();`)(localStorage,
+        async () => { log.push('ask'); if (answer === 'down') throw new Error('down'); return answer; }, log);
+      return { log, store };
+    };
+    const A = [{ when: '2026-12-28', title: '前' }], B = [{ when: '2026-12-28', title: '新' }];
+    assert.deepStrictEqual((await run(A, { events: B })).log, ['前', 'ask', '新']);
+    assert.strictEqual((await run(A, { events: B })).store.cal, JSON.stringify(B));
+    assert.deepStrictEqual((await run(A, { events: A })).log, ['前', 'ask']);        // 同じなら描き直さない
+    assert.deepStrictEqual((await run(A, 'down')).log, ['前', 'ask']);               // 通信できなくても、前の予定は出したまま
+    assert.deepStrictEqual((await run(null, { events: B })).log, ['カレンダーを読み込んでいます…', 'ask', '新']);
+    const ng = await run(A, { error: 'wrong_passphrase' });
+    assert.deepStrictEqual([ng.log.at(-1), ng.store], ['reload', {}]);
+    // メンバー一覧を消すところでは、必ずカレンダーも消す
+    assert.strictEqual(html.split('removeItem(CAL_CACHE_KEY)').length, html.split('removeItem(MEMBER_CACHE_KEY)').length);
+    console.log('index.html: calendar cache OK');
+  }
+
   // カレンダーの画像：入れる予定・折り返し・段の高さ
   {
     const cut = (a, b) => html.slice(html.indexOf(a), html.indexOf(b));
