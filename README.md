@@ -17,10 +17,10 @@
 
 ## データの流れ
 
-イベント一覧は、Notion → シート「イベント一覧」「イベント種類」（tankyutown/Tankyutown の `events/event_archive.py` が毎朝書く） → GAS `getEventListJson`（`?page=events&pass=合言葉`） → `index.html`。
-カレンダーは、Notion → シート「カレンダー」「カレンダーの色分け」（tankyutown/Tankyutown の `events/event_calendar.py` がイベント投稿のたびに書く） → GAS `getCalendarJson`（`?page=calendar&pass=合言葉`） → `index.html`。メンバー一覧は次のとおり。
+イベント一覧は、Notion → シート「イベント一覧」「イベント種類」（tankyutown/Tankyutown の `events/event_archive.py` が毎朝書く） → GAS `getEventListJson`（`page=events`） → `index.html`。
+カレンダーは、Notion → シート「カレンダー」「カレンダーの色分け」（tankyutown/Tankyutown の `events/event_calendar.py` がイベント投稿のたびに書く） → GAS `getCalendarJson`（`page=calendar`） → `index.html`。メンバー一覧は次のとおり。
 
-探究者DB（スプレッドシート） → GAS `doGet` → `getMemberDirectoryJson`（`?page=members&pass=合言葉`） → `index.html`
+探究者DB（スプレッドシート） → GAS `doPost` → `getMemberDirectoryJson`（`page=members`） → `index.html`
 
 - GAS は、休会・退会の人（「休会・退会」列の1文字目が ×・△・〇）を除き、`PUBLIC_COLUMNS` の列だけを渡す。
   Discord ID などページで使わない列は、外に出さない。
@@ -79,7 +79,7 @@
 
 - メンバーの詳細を開くと「🤝 1on1に誘う」。自分の探究ネーム・理由（任意）・口調をえらぶと、GAS（tankyutown/Tankyutown の `gas/one_on_one.gs`）が
   Claude で「お誘いの下書き」と「話題を3つ」をつくって返す。送るのは本人（コピーして相手のメンバールームへ）。
-- GAS とは `?page=oneonone&action=draft|bridge&pass=…&target=相手の会員番号&self=自分の会員番号&reason=…&tone=…` でやり取りする。合言葉は探究タウンアプリと同じ。
+- GAS には `page=oneonone`・`action=draft|bridge`・`pass`・`target`（相手の会員番号）・`self`（自分の会員番号）・`reason`・`tone` を POST で送る。合言葉は探究タウンアプリと同じ。
 - 使うたびに運営アラートチャンネルに知らせが届く。AI に送る情報・オプトアウト（シートの `AI利用` 列）などの決めごとは tankyutown/Tankyutown の docs/decisions.md #31。
 - 返ってきた文は `textContent` で出す（innerHTML に入れない）。
 
@@ -94,7 +94,7 @@
 - 合言葉の画面には「運営用」とだけ出し、「統計」という言葉は使わない（タブの名前も。依頼者の希望）。合言葉が合うと「探究タウンの統計」に変わる。明るさは探究タウンアプリで選んだものに合わせる。
 - 見た目（色・まるい角・影・文字）は `index.html` にそろえる。開いたときは「発信用」「全期間」を出す。
 - 合言葉は GAS のスクリプト プロパティ `STATS_PASSPHRASE`（探究タウンアプリの合言葉とは別）。一度入れるとその端末に保存される。
-- GAS（tankyutown/Tankyutown の `gas/stats.gs`）が集計した数だけを `?page=stats&pass=…` で受け取る。名前などは届かない。
+- GAS（tankyutown/Tankyutown の `gas/stats.gs`）が集計した数だけを `page=stats` で受け取る（合言葉は POST で送る）。名前などは届かない。
 - 並べ方は `GROUPS` に書く。「発信用」はメンバー数（会員数・入退会・世代・活動拠点・継続率）とイベント数、「運営用」は発信用に無いものだけを、メンバー数（入会者の世代）・イベント数（参加人数）・タウンニュースに分けて出す。統計を足すときは `CH`／`OPS` に作り、`GROUPS` に名前を足す（発信用に足すときは運営に確かめる）。
 - 「発信用」の画像は3サイズ（`SIZE`）。正方形 1080×1080・縦長 1080×1350（4:5）は Instagram 用、横長 1920×1080（16:9）はスライド用。
   - Instagram のプロフィールの一覧では左右が欠けることがあるので、正方形・縦長の見出し・数字・名前は中央の `SAFE` の幅に収める。

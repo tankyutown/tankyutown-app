@@ -1251,12 +1251,19 @@ const PASS_MESSAGES = {
   wrong_passphrase: "合言葉が違います。Discordのお知らせを確かめて、もう一度入れてください。",
   changed: "合言葉が変わったようです。新しい合言葉を入れてください。",
   network: "読み込めませんでした。通信の状態を確かめて、もう一度押してください。",
+  too_many_attempts: "合言葉のまちがいが続いたため、いまは受け付けを止めています。10分ほどたってから、もう一度試してください。",
   other: "いまは表示できません（設定の準備中です）。時間をおいて、もう一度試してください。",
 };
 
-async function requestMembers(pass) {
-  const res = await fetch(`${APPS_SCRIPT_URL}?page=members&pass=${encodeURIComponent(pass)}`);
+// GAS に問い合わせる。合言葉が URL に残らないよう、本文（POST）で送る
+// （ヘッダーは足さない。足すとブラウザの事前確認が必要になり、GAS が答えられない）
+async function askGas(params) {
+  const res = await fetch(APPS_SCRIPT_URL, { method: "POST", body: new URLSearchParams(params) });
   return res.json();
+}
+
+async function requestMembers(pass) {
+  return askGas({ page: "members", pass });
 }
 
 function setPassError(kind) {
@@ -1297,7 +1304,7 @@ async function submitPass(ev) {
   }
   setPassBusy(false);
   if (!Array.isArray(rows)) {
-    setPassError(rows && rows.error === "wrong_passphrase" ? "wrong_passphrase" : "other");
+    setPassError(rows && ["wrong_passphrase", "too_many_attempts"].includes(rows.error) ? rows.error : "other");
     input.focus();
     return;
   }
@@ -1342,6 +1349,13 @@ async function fetchData() {
     if (!Array.isArray(rows)) {
       // 合言葉が違う（変わった）・GAS側の設定がまだ、など
       const err = rows && rows.error;
+      if (err === "too_many_attempts") { // だれかのまちがいが続いて、受け付けが止まっている。覚えている一覧があれば、そのまま見せる
+        if (!cached) {
+          document.getElementById("cardGrid").replaceChildren(evEl("div", "state-msg", PASS_MESSAGES.too_many_attempts));
+          setHeaderCount("members", "休止中");
+        }
+        return;
+      }
       localStorage.removeItem(MEMBER_CACHE_KEY);
       if (err === "wrong_passphrase") {
         // 前に表示したデータを画面から消すため、読み込み直して合言葉の画面を出す
@@ -2331,10 +2345,8 @@ function roomTitleOf(m) {
 
 async function oooCall(params) {
   const pass = localStorage.getItem(PASS_STORAGE_KEY) || "";
-  const q = new URLSearchParams(Object.assign({ page: "oneonone", pass }, params));
   try {
-    const res = await fetch(`${APPS_SCRIPT_URL}?${q.toString()}`);
-    return await res.json();
+    return await askGas(Object.assign({ page: "oneonone", pass }, params));
   } catch (e) {
     return { error: "network" };
   }
@@ -2346,6 +2358,7 @@ const OOO_ERRORS = {
   limit: "今日はたくさん使われたので、ここまでです。明日また使ってください。",
   not_found: "この人には、いまは使えません。",
   wrong_passphrase: "合言葉が変わったようです。ページを開き直してください。",
+  too_many_attempts: PASS_MESSAGES.too_many_attempts,
 };
 
 function renderOneOnOneResult(out, m, r, selfNo, reasonText) {
@@ -2568,8 +2581,7 @@ async function loadEvents() {
   setHeaderCount("events", "読み込み中…");
   let data;
   try {
-    const res = await fetch(`${APPS_SCRIPT_URL}?page=events&pass=${encodeURIComponent(pass)}`);
-    data = await res.json();
+    data = await askGas({ page: "events", pass });
   } catch (e) {
     setHeaderCount("events", "");
     say("読み込めませんでした。通信の状態を確かめて、右上のメニューの「最新の情報に更新」を押してください。");
@@ -2580,6 +2592,11 @@ async function loadEvents() {
     localStorage.removeItem(MEMBER_CACHE_KEY);
     sessionStorage.setItem("passGateMessage", "changed");
     location.reload();
+    return;
+  }
+  if (data.error === "too_many_attempts") {
+    setHeaderCount("events", "休止中");
+    say(PASS_MESSAGES.too_many_attempts);
     return;
   }
   if (!Array.isArray(data.kinds)) {
@@ -2763,8 +2780,7 @@ async function loadCalendar() {
   setHeaderCount("events", "読み込み中…");
   let data;
   try {
-    const res = await fetch(`${APPS_SCRIPT_URL}?page=calendar&pass=${encodeURIComponent(pass)}`);
-    data = await res.json();
+    data = await askGas({ page: "calendar", pass });
   } catch (e) {
     setHeaderCount("events", "");
     say("読み込めませんでした。通信の状態を確かめて、右上のメニューの「最新の情報に更新」を押してください。");
@@ -2775,6 +2791,11 @@ async function loadCalendar() {
     localStorage.removeItem(MEMBER_CACHE_KEY);
     sessionStorage.setItem("passGateMessage", "changed");
     location.reload();
+    return;
+  }
+  if (data.error === "too_many_attempts") {
+    setHeaderCount("events", "休止中");
+    say(PASS_MESSAGES.too_many_attempts);
     return;
   }
   if (!Array.isArray(data.events)) {

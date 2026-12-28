@@ -407,10 +407,10 @@
   var PASS_STORAGE_KEY = 'groupToolPass';
 
   function callGas(action, params) {
-    var url = APPS_SCRIPT_URL + '?page=group&action=' + encodeURIComponent(action)
-      + '&pass=' + encodeURIComponent(localStorage.getItem(PASS_STORAGE_KEY) || '');
-    Object.keys(params || {}).forEach(function(k) { url += '&' + k + '=' + encodeURIComponent(params[k]); });
-    return fetch(url).then(function(res) {
+    // 合言葉が URL に残らないよう、本文（POST）で送る
+    var body = new URLSearchParams(Object.assign({}, params, {
+      page: 'group', action: action, pass: localStorage.getItem(PASS_STORAGE_KEY) || '' }));
+    return fetch(APPS_SCRIPT_URL, { method: 'POST', body: body }).then(function(res) {
       if (!res.ok) throw new Error('通信に失敗しました（' + res.status + '）');
       return res.json();
     }).then(function(data) {
@@ -419,6 +419,7 @@
         showPassGate('合言葉が違います。もう一度入れてください。');
         throw new Error('合言葉が違います。もう一度入れてください。');
       }
+      if (data.error === 'too_many_attempts') throw new Error('合言葉のまちがいが続いたため、いまは受け付けを止めています。10分ほどたってから、もう一度試してください。');
       if (data.error === 'not_configured') throw new Error('合言葉がまだ設定されていません（GAS のスクリプト プロパティ TOWN_TOOLS_PASSPHRASE）');
       if (data.error === 'unknown_page') throw new Error('GAS の準備がまだです（新しい版でのデプロイが必要です）');
       if (data.error) throw new Error(data.message || data.error);

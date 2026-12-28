@@ -244,7 +244,7 @@ console.log('gas member_directory: OK', keys.length, 'columns');
       documentElement: { classList: { add() {}, remove() { log.unlocked = true; } } } };
     const submit = new Function('document', 'localStorage', 'window', 'fetch', 'processMemberRows', 'APPS_SCRIPT_URL', 'PASS_STORAGE_KEY', 'MEMBER_CACHE_KEY',
       code + '; return submitPass;')(document, { setItem: (k, v) => { saved[k] = v; }, removeItem() {} }, { scrollTo() {} },
-      async () => { if (answer === 'down') throw new Error('down'); return { json: async () => answer }; },
+      async (url, opt) => { log.sent = [url, opt.method, String(opt.body)]; if (answer === 'down') throw new Error('down'); return { json: async () => answer }; },
       (rows) => { log.shown = rows; }, 'https://example.com', 'pass', 'cache');
     document.getElementById('passInput').value = typed;
     await submit({ preventDefault() {} });
@@ -253,7 +253,13 @@ console.log('gas member_directory: OK', keys.length, 'columns');
   const rows = [{ '名前': 'ざいせき' }];
   const ok = await run(rows, ' あいことば ');
   assert.deepStrictEqual([ok.unlocked, ok.shown, ok.saved.pass, ok.error], [true, rows, 'あいことば', '']);
-  for (const [answer, typed, message] of [[{ error: 'wrong_passphrase' }, 'x', /違います/], [{ error: 'not_configured' }, 'x', /準備中/], ['down', 'x', /通信/], [rows, ' ', /入れて/]]) {
+  // 合言葉は URL に付けず、本文で送る
+  assert.deepStrictEqual(ok.sent, ['https://example.com', 'POST', String(new URLSearchParams({ page: 'members', pass: 'あいことば' }))]);
+  for (const f of ['index.html', 'group.html', 'staff.html']) {
+    const page = fs.readFileSync(__dirname + '/../' + f, 'utf8');
+    assert.ok(!/[?&]pass=/.test(page) && !/APPS_SCRIPT_URL\s*(\+|\})/.test(page), f + ' が合言葉を URL に付けている');
+  }
+  for (const [answer, typed, message] of [[{ error: 'wrong_passphrase' }, 'x', /違います/], [{ error: 'not_configured' }, 'x', /準備中/], [{ error: 'too_many_attempts' }, 'x', /10分/], ['down', 'x', /通信/], [rows, ' ', /入れて/]]) {
     const ng = await run(answer, typed);
     assert.deepStrictEqual([ng.unlocked, ng.shown, ng.saved], [false, null, {}]);
     assert.ok(message.test(ng.error));
