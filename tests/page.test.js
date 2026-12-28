@@ -173,7 +173,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   // カレンダーのスクロール：週はどの日からでも7日間、月はどの週の頭からでも1か月。「‹ ›」は範囲の中で動く
   {
     const code = html.slice(html.indexOf('function calMonthsWithData('), html.indexOf('// 営業日の時間（その月で'));
-    const f = new Function('todayJst', `let calView, calWeek, calTop, calDay, calEvents = [{ when: '2026-11-05' }, { when: '2027-01-20' }];
+    const f = new Function('todayJst', `let calView, calWeek, calTop, calDay, calLead = false, calEvents = [{ when: '2026-11-05' }, { when: '2027-01-20' }];
       const renderCalendar = () => {}, scrollCal = d => { if (calView === 'week') calWeek = d; else calTop = d; };${code}
       return { weekDays, dowOf, monthTop, calLimits, window(top) { calTop = top; const w = monthWindow(); return [w.month, w.days[0], w.days.at(-1), w.days.length / 7]; },
         run(state, act) { ({ calView, calWeek, calTop, calDay } = state); act({ moveCalendar, switchCalView }); return [calView, calWeek, calTop, calDay]; } };`)(() => '2026-12-30');
@@ -230,7 +230,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     const cut = (a, b) => html.slice(html.indexOf(a), html.indexOf(b));
     const code = cut('const CAL_STYLES = ', '// 最初の画面：今月') + cut('function startTime(', '// 「‹ ›」：月は前後の月の頭へ') + cut('// 営業日の時間（その月で', 'function renderCalendar(')
       + cut('// 画像に入れる予定と見出し', 'function drawPoster(');
-    const make = (calView, calTop = '2026-11-30') => new Function('calEvents', 'calView', 'calTop', 'calWeek', 'todayJst', code + '; return { posterData, posterWrap, posterHeights };')([
+    const make = (calView, calTop = '2026-11-30', lead = false) => new Function('calEvents', 'calView', 'calTop', 'calWeek', 'todayJst', code.replace('let calLead = false;', '') + `; var calLead = ${lead}` + '; return { posterData, posterWrap, posterHeights };')([
       { when: '2026-12-28T13:00', end: '2026-12-28T18:00', title: '営業日', style: '営業日' },
       { when: '2026-12-28T21:00', title: '限定', style: 'コミュニティ限定' }, { when: '2026-12-29', title: '不明', style: 'しらない' },
       { when: '2027-01-03T20:00', title: '公開', style: 'オンライン' }], calView, calTop, '2026-12-28', () => '2026-12-28');
@@ -241,6 +241,9 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     const m = make('month').posterData(true);
     // 月は週の頭から。前後の月の日も出し（other）、予定を受け取っていない日（11/30）は入れない
     assert.deepStrictEqual([m.title, m.year, m.days.length, m.days[0].day, m.days.filter(d => d.other).length, m.hours, titles(m).includes('公開')], ['12月', '2026', 34, '2026-12-01', 3, '13:00〜18:00', true]);
+    // 開いたときは1日から。自分でスクロールしたあとは、同じ週の前の月の日も入れる
+    const first = lead => make('month', '2026-12-28', lead).posterData(true).days[0].day;
+    assert.deepStrictEqual([first(false), first(true)], ['2027-01-01', '2026-12-28']);
     const mid = make('month', '2026-12-14').posterData(true);
     assert.deepStrictEqual([mid.title, mid.days.length, mid.days.some(d => d.other)], ['12/14〜1/17', 35, false]);
     const wrap = (t, width, max) => w.posterWrap(t, width, x => [...x].length, max);

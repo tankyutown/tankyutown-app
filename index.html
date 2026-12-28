@@ -926,6 +926,7 @@ body.events-mode { height: auto !important; }
 .cal-grid.cal-scroll .cal-dow { position: sticky; top: 0; z-index: 2; background-color: var(--surface); }
 .cal-cell.week-top { scroll-snap-align: start; }
 .cal-cell.other { background: color-mix(in srgb, var(--bg) 60%, var(--surface)); } /* 今月でない月は、1か月おきに地の色を変えて見分ける */
+.cal-cell[inert] > * { visibility: hidden; } /* 月の頭を出したときの、1日より前のマス */
 .cal-tail { grid-column: 1 / -1; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
@@ -2833,6 +2834,7 @@ let calEvents = null;   // 受け取った予定。まだなら null
 let calFresh = false;   // 開いてから、最新を受け取ったか（端末に覚えていた予定だけなら false）
 let calLoading = false; // 受け取っている途中か
 let calTop = "";        // 月間表示で、いちばん上に見えている週の月曜日 "2026-11-30"。見出しと画像は、ここから1か月
+let calLead = false;    // 月間表示のいちばん上の週で、1日より前（前の月）の日も出すか。開いたとき・ボタンで動いたときは出さず、自分でスクロールしたら出す
 let calView = "month";  // 月／週（month・week）。開いたときは、いつも月
 let calWeek = "";       // 週間表示で、画面のいちばん上に見えている日 "2026-12-28"。見出しと画像は、ここから7日間
 let calDay = "";        // えらんだ日 "2026-12-09"（スマホでは、その日の予定を下に出す）
@@ -2843,6 +2845,7 @@ function goHome() {
   homeDay = todayJst();
   calView = "month";
   calTop = monthTop(homeDay);
+  calLead = false;
   calWeek = calDay = homeDay;
   setEvMode("calendar");
   openSection("events");
@@ -2854,6 +2857,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden || !homeDay || homeDay === today) return;
   homeDay = today;
   calTop = monthTop(today);
+  calLead = false;
   calWeek = calDay = today;
   calFresh = false;
   if (evMode === "calendar" && currentSection === "events") showCalendarMode();
@@ -2960,6 +2964,8 @@ function monthWindow() {
   for (let day = calTop; day <= last; day = shiftDay(day, 1)) days.push(day);
   return { month, days };
 }
+// 1日から始まる形のときに空けておく、1日より前のマスか
+function isBeforeMonth(day, month, days) { return !calLead && !!month && day >= days[0] && day < month + "-01"; }
 // 「‹ ›」：月は前後の月の頭へ（月の途中の週にいるときは、まずその月の頭へ）、週は7日ずつ動く
 function moveCalendar(n) {
   const { first, end } = calLimits();
@@ -2981,6 +2987,7 @@ function switchCalView(view) {
   } else {
     calDay = weekDays(calWeek).includes(today) ? today : "";
     calTop = monthTop(calDay || calWeek);
+    calLead = false;
   }
   calView = view;
   renderCalendar();
@@ -3042,6 +3049,7 @@ function renderCalendar() {
   box.id = "calBox";
   box.classList.add("cal-scroll");
   box.addEventListener("scroll", readCalScroll, { passive: true });
+  if (!week) ["wheel", "touchmove"].forEach(type => box.addEventListener(type, () => { if (!calLead) { calLead = true; updateCalHead(); } }, { passive: true }));
   view.replaceChildren(bar, head, box);
   if (!week) {
     const panel = evEl("div", "cal-day");
@@ -3055,6 +3063,7 @@ function renderCalendar() {
 function calStops() { return [...document.querySelectorAll(calView === "week" ? "#calBox .cal-week-day" : "#calBox .week-top")]; }
 function calHeadHeight() { const dow = document.querySelector("#calBox .cal-dow"); return dow ? dow.offsetHeight : 0; } // 上に残る曜日の行
 function scrollCal(day, smooth) {
+  if (smooth) { calLead = false; updateCalHead(); }
   const stop = calStops().find(el => el.dataset.day === day);
   if (stop) document.getElementById("calBox").scrollTo({ top: stop.offsetTop - calHeadHeight(), behavior: smooth ? "smooth" : "auto" });
 }
@@ -3100,10 +3109,11 @@ function updateCalHead() {
   else title.replaceChildren(evEl("span", "", md(days[0])), evEl("small", "", "〜"), evEl("span", "", md(days[days.length - 1])));
   const count = calEvents.filter(ev => days.includes(ev.when.slice(0, 10)) && ev.when.startsWith(month) && !isShopDay(ev)).length;
   setHeaderCount("events", `${month ? +month.slice(5) + "月" : week ? "1週間" : "5週間"} ${count}件`);
+  if (!week) document.querySelectorAll("#calBox .cal-cell").forEach(cell => { cell.inert = isBeforeMonth(cell.dataset.day, month, days); });
   const at = week ? calWeek : calTop;
   const [prev, todayBtn, next] = document.querySelectorAll("#calNav button");
   prev.disabled = at <= (week ? first : mondayOf(first));
-  todayBtn.disabled = at === (week ? today : monthTop(today));
+  todayBtn.disabled = at === (week ? today : monthTop(today)) && (week || !calLead);
   next.disabled = at >= (week ? shiftDay(end, -6) : monthTop(end));
 }
 let calWidth = window.innerWidth;
@@ -3230,7 +3240,7 @@ let posterShape = "sq", posterBlob = null, posterJob = 0;
 function posterData(community) {
   const week = calView === "week", { first, end } = calLimits();
   const { month, days: all } = week ? { month: "", days: weekDays(calWeek) } : monthWindow();
-  const days = all.filter(day => week || (day >= first && day <= end)); // 予定を受け取っていない日は、空のマスにする
+  const days = all.filter(day => week || (day >= first && day <= end && !isBeforeMonth(day, month, all))); // 予定を受け取っていない日と、画面で空けているマスは、空にする
   const events = calEvents.filter(ev => days.includes(ev.when.slice(0, 10)) && (community || calStyleClass(ev.style) !== "cal-community"));
   const md = day => `${+day.slice(5, 7)}/${+day.slice(8)}`;
   return { week, year: (month || days[0]).slice(0, 4), title: month ? `${+month.slice(5)}月` : `${md(days[0])}〜${md(days[days.length - 1])}`,
