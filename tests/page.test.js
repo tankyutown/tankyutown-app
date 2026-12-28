@@ -44,6 +44,21 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   console.log('index.html: region / generation tags OK');
 }
 
+// グループ分け：メニューから開ける。合言葉も履歴も使わず、入力した名前をどこにも送らない
+{
+  const group = fs.readFileSync(__dirname + '/../group.html', 'utf8');
+  assert.ok(html.includes('id="groupLink" href="group.html"') && html.indexOf('id="groupLink"') < html.indexOf('id="staffLink"'));
+  assert.ok(/connect-src 'none'/.test(group) && !/fetch\(|XMLHttpRequest|sendBeacon|setItem|script\.google\.com/.test(group));
+  const fn = (name) => group.match(new RegExp('function ' + name + '\\([\\s\\S]*?\\n  \\}\\n'))[0];
+  const pairs = new Function(fn('shuffle') + fn('chunkIntoPairs') + '; return n => chunkIntoPairs(shuffle(n));')();
+  for (let n = 2; n <= 9; n++) {
+    const names = Array.from({ length: n }, (_, i) => 'さん' + i), got = pairs(names);
+    assert.deepStrictEqual(got.flat().sort(), names);   // 全員が1回ずつ
+    assert.deepStrictEqual(got.map(g => g.length).filter(x => x !== 2), n % 2 ? [3] : []);
+  }
+  console.log('group.html: OK');
+}
+
 // 詳細のボタンと、人に見せる用の画面
 {
   assert.ok(html.includes('<script src="vendor/qrcode.js"></script>'));

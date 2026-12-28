@@ -11,9 +11,9 @@ Discordのツールのリポジトリ（tankyutown/tankyutown）の `CLAUDE.md` 
 - データを渡す GAS は tankyutown/tankyutown の `gas/member_directory.gs`（このリポジトリには置かない）。
 - **ログインの証明・`code` を、URL・ログ・画面に出さない。** Discord ログイン（試し中）の窓口は tankyutown/tankyutown の `supabase/functions/app-login`。メンバー用のデータは `askMember` で聞く。
 - **合言葉を URL に付けない。** GAS へは POST（本文）で送る。合言葉のまちがいの制限（GAS の `answerWithGuard`）を通らない入り口を作らない。
-- この Apps Script のプロジェクトの `doGet`・`doPost` は GAS の `member_directory.gs` だけ。運営ツール（`page=group`）は tankyutown/tankyutown の `gas/town_tools.gs` に回す。
+- この Apps Script のプロジェクトの `doGet`・`doPost` は GAS の `member_directory.gs` だけ。
 - `index.html` の「🤝 1on1に誘う」は、GAS（tankyutown/tankyutown の `gas/one_on_one.gs`）と `page=oneonone` でやり取りする。返ってきた文は `textContent` で出す。
-- `group.html` は運営用のグループ分けツール。GAS とは `page=group`・`action=history|save|reset` でやり取りする（GAS 側は tankyutown/tankyutown の `gas/town_tools.gs`）。合言葉は探究タウンアプリのものとは別（`TOWN_TOOLS_PASSPHRASE`）。名前は `textContent` で出す。
+- `group.html` はメンバーも使うグループ分けツール。入力した名前を、送らない・保存しない（`connect-src 'none'` を外さない）。名前は `textContent` で出す。
 - `staff.html` は運営用の統計サイト。GAS とは `page=stats` でやり取りする（GAS 側は tankyutown/tankyutown の `gas/stats.gs`）。このリポジトリは公開なので、本物の数字を書かない。発信用の「5名未満はまとめる」を外さない。
 - 変えたら `node tests/page.test.js` を流す。GitHub に送ると Actions「テスト」も流れるので、結果を確かめる。ページはブラウザで開いて、偽のデータで表示を確かめる。
 - メンバーが書いた文字（名前・タグ・リンクなど）を `innerHTML` に入れるときは、必ず `escapeHtml()` を通す。リンクは http/https のものだけにする。
