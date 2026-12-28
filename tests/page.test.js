@@ -198,7 +198,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     // 日曜はじまり・月曜はじまりを切り替えても、見ている月（週）は同じ。予定が先まであっても、出すのは来月の末日まで（上の calLimits）
     assert.deepStrictEqual([f.start('2026-11-30', true), f.start('2026-11-29', false), f.start('2026-12-14', true), f.start('2026-12-13', false)], ['2026-11-29', '2026-11-30', '2026-12-13', '2026-12-14']);
     assert.deepStrictEqual([f.start('2026-10-26', true), f.start('2026-11-01', false)], ['2026-11-01', '2026-10-26']);   // 11/1 は日曜
-    assert.ok(/calSunday = localStorage\.getItem\("calWeekStart"\) !== "mon"/.test(html) && /grid-auto-rows: max-content/.test(html));
+    assert.ok(/calSunday = localStorage\.getItem\("calWeekStart"\) === "sun"/.test(html) && /grid-auto-rows: max-content/.test(html));
     // 左がイベント。開いたときと、合言葉を入れたあとは、今月のカレンダー
     assert.ok(html.indexOf('id="secEvents"') < html.indexOf('id="secMembers"'));
     assert.ok(/goHome\(\);\n\}\)\(\);\n\nfetchData\(\);/.test(html) && !/"(evMode|calView)"/.test(html));
