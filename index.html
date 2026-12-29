@@ -897,6 +897,20 @@ body.home-mode .home-view { display: grid; }
 .home-head { font: 700 17px/1.4 var(--font-main); }
 .home-date { margin: 2px 0 12px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
 .home-birthday { border-top: 4px solid var(--yellow); }
+.near-dialog { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 26px; }
+.near-dialog::backdrop { background: rgb(0 0 0 / .45); }
+.near-inner { position: relative; padding: 18px 18px 20px; }
+.near-close { position: absolute; top: 12px; right: 12px; }
+.near-label { display: block; margin: 12px 0 4px; font-size: 12px; font-weight: 700; color: var(--accent); }
+.near-dialog select { width: 100%; min-height: 44px; padding: 0 12px; font: inherit; font-size: 16px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+.near-list { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.near-member { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px 10px 10px; font: inherit; text-align: left; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 20px; cursor: pointer; }
+.near-member:hover { border-color: var(--yellow); }
+.near-member:focus-visible, .near-dialog select:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.near-member .avatar { flex-shrink: 0; width: 48px; height: 48px; font-size: 15px; }
+.near-member > span { min-width: 0; overflow-wrap: anywhere; }
+.near-member b { display: block; font-size: 15px; }
+.near-why { display: block; font-size: 12px; line-height: 1.6; color: var(--text-muted); }
 .bday-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .bday-member { display: flex; align-items: center; gap: 12px; max-width: 100%; padding: 8px 18px 8px 8px; border: 1px solid var(--border); border-radius: 999px;
   background: var(--accent-light); color: var(--text); font: 700 15px/1.4 var(--font-main); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
@@ -1170,10 +1184,13 @@ body.home-mode .home-view { display: grid; }
         <button type="button" class="menu-item" id="logoutBtn" onclick="logout()" hidden><span aria-hidden="true">🚪</span>ログアウト</button>
         <hr class="menu-sep">
         <!-- 並びは「設定 → ツール → 運営用」。便利ツールを足すときは、ここに並べる -->
+        <button type="button" class="menu-item" id="nearBtn" onclick="toggleMenu(false);openNear()"><span aria-hidden="true">🌱</span>探究が近い人</button>
         <a class="menu-item" id="groupLink" href="group.html"><span aria-hidden="true">🎲</span>グループ分け</a>
         <a class="menu-item" id="hostLink" href="host.html"><span aria-hidden="true">🎤</span>進行ツール</a>
         <a class="menu-item" id="questionLink" href="question.html"><span aria-hidden="true">💡</span>問いづくりカード</a>
         <a class="menu-item" id="commonLink" href="common.html"><span aria-hidden="true">🔗</span>共通点さがし</a>
+        <a class="menu-item" id="scheduleLink" href="schedule.html"><span aria-hidden="true">📅</span>日程合わせ</a>
+        <a class="menu-item" id="quizLink" href="quiz.html"><span aria-hidden="true">❓</span>メンバークイズ</a>
         <hr class="menu-sep">
         <!-- 運営用のページ。ここからは開くだけ。合言葉（探究タウンアプリとは別）の確認は、開いた先と GAS が行う -->
         <a class="menu-item menu-staff" id="staffLink" href="staff.html"><span aria-hidden="true">🔒</span>運営用</a>
@@ -1346,6 +1363,19 @@ body.home-mode .home-view { display: grid; }
     <div id="pInterviewSection"></div>
   </div>
 </div>
+
+<!-- 探究が近い人のおすすめ -->
+<dialog class="near-dialog" id="nearDialog" aria-labelledby="nearHead" onclick="if (event.target === this) this.close()">
+  <div class="near-inner">
+    <button type="button" class="popup-close near-close" onclick="document.getElementById('nearDialog').close()" aria-label="閉じる">×</button>
+    <h2 class="home-head" id="nearHead">🌱 探究が近い人</h2>
+    <label class="near-label" for="nearSelf">あなたの探究ネーム</label>
+    <select id="nearSelf" onchange="changeNearSelf()"></select>
+    <p class="home-msg" id="nearNote" role="status"></p>
+    <div class="near-list" id="nearList"></div>
+    <button type="button" class="home-more" id="nearMore" onclick="showNear(true)">🔄 ほかの人も見る</button>
+  </div>
+</dialog>
 
 <div class="show-view" id="showView" role="dialog" aria-modal="true" aria-label="人に見せる用の画面">
   <button class="show-close" id="showClose" onclick="closeShowView()">× 閉じる</button>
@@ -3182,6 +3212,60 @@ function renderHomeBirthdays() {
     return b;
   }));
   foldNews(); // 枠が出た分、ニュースに使える高さが減る
+}
+// ---- 探究が近い人のおすすめ（右上のメニュー） ----
+// me に近い順に { m, same: 共通の探究タグ, mine: 自分のタグのうち相手の紹介文にあるもの, theirs: 相手のタグのうち自分の紹介文にあるもの }
+// 持っている人が少ないタグほど、重く数える。世代・地域・MBTI は使わない。手がかりが1つも無い人は出さない
+function findNearMembers(me, members) {
+  const plain = t => String(t || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const textOf = m => [m.hobby, m.tankyuu, m.work].map(plain).join(" ");
+  const tagsOf = m => (m.tags || []).filter(plain);
+  const has = (m, tag) => tagsOf(m).some(t => plain(t) === plain(tag));
+  const owners = new Map();
+  members.forEach(m => new Set(tagsOf(m).map(plain)).forEach(k => owners.set(k, (owners.get(k) || 0) + 1)));
+  const weight = tag => 1 + Math.log(members.length / Math.max(1, owners.get(plain(tag)) || 1));
+  const sum = (tags, rate) => tags.reduce((n, t) => n + weight(t) * rate, 0);
+  // 1文字のタグ（「本」など）は、関係のない言葉にも入っているので、文の中からは探さない
+  const inText = (tags, m) => { const text = textOf(m); return tags.filter(t => plain(t).length > 1 && !has(m, t) && text.includes(plain(t))); };
+  return members.filter(m => m !== me && m.tanq).map(m => {
+    const same = tagsOf(me).filter(t => has(m, t)), mine = inText(tagsOf(me), m), theirs = inText(tagsOf(m), me);
+    return { m, same, mine, theirs, score: sum(same, 1) + sum(mine, .5) + sum(theirs, .5) };
+  }).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
+}
+const NEAR_COUNT = 3;
+let nearFrom = 0;
+function openNear() {
+  const sel = document.getElementById("nearSelf"), saved = localStorage.getItem(OOO_SELF_KEY) || "";   // 1on1のお誘いと同じ「自分」を使う
+  sel.replaceChildren(oooEl("option", { value: "" }, "えらんでください"), ...allMembers.filter(m => m.memberNo && m.tanq)
+    .sort((a, b) => String(a.yomi || a.tanq).localeCompare(String(b.yomi || b.tanq), "ja"))
+    .map(m => oooEl("option", { value: String(m.memberNo), selected: String(m.memberNo) === saved }, roomTitleOf(m))));
+  nearFrom = 0;
+  showNear();
+  document.getElementById("nearDialog").showModal();
+}
+function changeNearSelf() {
+  const no = document.getElementById("nearSelf").value;
+  if (no) localStorage.setItem(OOO_SELF_KEY, no);
+  nearFrom = 0;
+  showNear();
+}
+function showNear(more) {
+  const no = document.getElementById("nearSelf").value, me = no && allMembers.find(m => String(m.memberNo) === no);
+  const list = me ? findNearMembers(me, allMembers) : [];
+  if (more) nearFrom = nearFrom + NEAR_COUNT < list.length ? nearFrom + NEAR_COUNT : 0;
+  document.getElementById("nearNote").textContent = !allMembers.length ? "メンバーを読み込んでいます。少し待って、開き直してください"
+    : !me ? "えらぶと、探究タグや興味が近い人が出ます"
+    : !list.length ? "まだ見つかりませんでした。探究タグが増えると、見つかりやすくなります" : "気になる人を押すと、くわしい紹介が見られます";
+  document.getElementById("nearMore").hidden = list.length <= NEAR_COUNT;
+  document.getElementById("nearList").replaceChildren(...list.slice(nearFrom, nearFrom + NEAR_COUNT).map(x => {
+    const b = evEl("button", "near-member"), text = evEl("span");
+    b.type = "button";
+    const say = (head, tags) => tags.length ? [evEl("span", "near-why", head + tags.slice(0, 4).join("・"))] : [];
+    text.append(evEl("b", "", x.m.tanq + " さん"), ...say("おなじタグ：", x.same), ...say("あなたのタグが紹介文に：", x.mine), ...say("あなたの紹介文にあるタグ：", x.theirs));
+    b.append(makeAvatar({ ...x.m, name: x.m.tanq }), text);   // 写真が無い人の頭文字に、本名を使わない
+    b.onclick = () => { document.getElementById("nearDialog").close(); openPopup(x.m); };
+    return b;
+  }));
 }
 function isTodaysNews() { return !!news && news.when.slice(0, 10) === todayJst(); }
 

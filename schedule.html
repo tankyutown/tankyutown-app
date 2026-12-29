@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日程合わせ｜探究タウンアプリ</title>
+<!-- 日付と時間帯をえらぶと、Discord に貼る文ができる（ここまでは、どこにも送らない）。「答えを集めるページ」をつくったときだけ、題名・候補・答えた人の名前と ○△× を GAS（page=datepoll）に送る -->
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline'; connect-src https://script.google.com https://*.googleusercontent.com https://aplyuvydodtifivlmcio.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="images/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { /* 端末の設定に合わせる */ }</script>
+<link rel="stylesheet" href="tools.css?v=2">
+<style>
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-weight: 700; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+  .cal span { font-size: 12px; color: var(--sub); }
+  .day { min-height: 42px; padding: 0; font-weight: 700; background: none; border: 1px solid transparent; border-radius: 12px; }
+  .day:disabled { opacity: .35; cursor: default; }
+  .day.sun { color: light-dark(#B3261E, #FFB4A9); } .day.sat { color: var(--blue); }
+  .day[aria-pressed="true"] { color: var(--on-yellow); background: var(--yellow); }
+  .time-row { display: flex; align-items: center; gap: 8px; }
+  .time-row + .time-row { margin-top: 8px; }
+  .time-row input { flex: 1; min-height: 44px; padding: 0 10px; font-size: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; }
+  .time-row button, .slot-row button { flex-shrink: 0; width: 44px; height: 44px; background: none; border: 0; color: var(--sub); }
+  .slot-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; }
+  .preview { width: 100%; min-height: 170px; margin-top: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.7; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; resize: vertical; }
+  .ask-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 8px 0; }
+  .ask-row + .ask-row { border-top: 1px dashed var(--line); }
+  .ask-row b { flex: 1 1 150px; }
+  .marks { display: flex; gap: 6px; }
+  .mark { width: 48px; height: 44px; font-size: 18px; font-weight: 700; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+  .mark[aria-pressed="true"] { color: var(--on-yellow); background: var(--yellow); border-color: var(--yellow); }
+  .best { border: 2px solid var(--yellow); }
+  .count { font-size: 14px; } .who { font-size: 13px; color: var(--sub); overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main class="container">
+  <a class="back" href="./">← 探究タウンアプリにもどる</a>
+  <h1>📅 日程合わせ</h1>
+
+  <!-- つくる -->
+  <div id="maker" hidden>
+    <p class="subtitle">日付と時間帯をえらぶと、Discordに貼れる文ができます</p>
+    <p class="section-label">1. 何の日程？（なくてもOK）</p>
+    <input class="text-input" id="title" maxlength="60" placeholder="例：企画会議" aria-label="何の日程か" oninput="update()">
+    <p class="section-label">2. 日付をえらぶ（いくつでも）</p>
+    <div class="card">
+      <div class="cal-head"><button type="button" class="num-btn" id="prevMonth" aria-label="前の月" onclick="moveMonth(-1)">‹</button><span id="month" aria-live="polite"></span><button type="button" class="num-btn" aria-label="次の月" onclick="moveMonth(1)">›</button></div>
+      <div class="cal" id="cal"></div>
+    </div>
+    <p class="section-label">3. 時間帯（なくてもOK）</p>
+    <div class="card">
+      <div id="times"></div>
+      <button type="button" class="btn-sub" style="margin-top:10px" onclick="addTime()">＋ 時間帯を足す</button>
+      <p class="hint" style="margin-top:8px">えらんだ日付の全部に付きます。いらない組み合わせは、下で外せます</p>
+    </div>
+    <p class="section-label" id="slotsLabel">4. 候補</p>
+    <p class="note" id="slotsNote" role="status"></p>
+    <div class="card" id="slotsCard"><div id="slots"></div></div>
+
+    <div id="output">
+      <p class="section-label">5. Discordに貼る</p>
+      <div class="chips">
+        <button type="button" class="chip" id="styleReact" onclick="setStyle(true)">リアクションで集める</button>
+        <button type="button" class="chip" id="stylePlain" onclick="setStyle(false)">日時だけ</button>
+      </div>
+      <textarea class="preview" id="preview" aria-label="Discordに貼る文" readonly></textarea>
+      <button type="button" class="btn-main" onclick="copyToClipboard($('preview').value, 'Discord用にコピーしました！')">📋 コピーする</button>
+      <p class="section-label">人数が多いときは</p>
+      <div class="card">
+        <p>○△×で答えてもらうページもつくれます。だれがいつ来られるか、まとめて見られます。</p>
+        <button type="button" class="btn-sub" id="btnCreate" style="margin-top:12px" onclick="createPoll()">📝 答えを集めるページをつくる</button>
+        <p class="hint" id="createNote" style="margin-top:8px">答えられるのは、探究タウンアプリに入っている人です。90日たったものは、順に消していきます</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 答える -->
+  <div class="card" id="needLogin" style="margin-top:12px" hidden>
+    <p>先に、探究タウンアプリに入ってください。そのあとで、もう一度このリンクを開いてね。</p>
+    <a class="back" href="./">探究タウンアプリをひらく →</a>
+  </div>
+  <p class="note" id="message" role="status"></p>
+  <div id="poll" hidden>
+    <h2 id="pollTitle" style="font-size:18px;overflow-wrap:anywhere"></h2>
+    <button type="button" class="btn-sub" style="margin-top:10px" onclick="copyToClipboard(inviteText(poll.title, pollUrl()), 'Discord用にコピーしました！')">📋 みんなに送る文をコピー</button>
+    <p class="section-label">あなたの答え</p>
+    <div class="card">
+      <input class="text-input" id="myName" maxlength="30" placeholder="探究ネーム" aria-label="あなたの探究ネーム" onchange="fillMine()">
+      <div id="asks" style="margin-top:8px"></div>
+      <button type="button" class="btn-main" id="btnSend" onclick="sendAnswer()">答えを送る</button>
+      <p class="hint" style="margin-top:8px">答えは、このリンクを開いたメンバーに見えます。同じ名前で送ると、前の答えを書き直します</p>
+      <button type="button" class="btn-sub" id="btnRemove" style="margin-top:8px" hidden onclick="removeAnswer()">自分の答えを消す</button>
+    </div>
+    <p class="section-label" id="resultLabel">みんなの答え</p>
+    <div class="groups-list" id="result"></div>
+    <div class="result-btns" style="margin-top:12px">
+      <button type="button" class="btn-sub" onclick="loadPoll()">🔄 更新</button>
+      <button type="button" class="btn-sub" onclick="copyToClipboard(resultText(poll), 'Discord用にコピーしました！')">📋 結果をコピー</button>
+    </div>
+    <a class="back" href="schedule.html">＋ 新しい日程合わせをつくる</a>
+  </div>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="tools.js?v=2"></script>
+<script>
+  // Discord の1つの投稿に付けられるリアクションは20種類まで。GAS（date_poll.gs の POLL_MAX_SLOTS）も同じ
+  const MAX_SLOTS = 20;
+  const MARKS = ['○', '△', '×'], MARK_WORDS = { '○': '行ける', '△': 'たぶん', '×': '行けない' };
+  const dates = new Set(), removed = new Set();
+  let times = [{ from: '20:00', to: '21:00' }], react = true, month = new Date();
+  month = new Date(month.getFullYear(), month.getMonth(), 1);
+
+  /* ==================== 文をつくる ==================== */
+  const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  // days = ['2027-01-05'], times = [{ from: '20:00', to: '21:00' }] → ['1/5(火) 20:00〜21:00', …]（日付・時間の順。同じものは1つ）
+  function buildSlots(days, times) {
+    const spans = [...new Set(times.filter(t => t.from).sort((a, b) => (a.from + a.to < b.from + b.to ? -1 : 1)).map(t => ' ' + t.from.replace(/^0/, '') + '〜' + (t.to && t.to !== t.from ? t.to.replace(/^0/, '') : '')))];
+    return [...days].sort().flatMap(day => {
+      const [y, m, d] = day.split('-').map(Number), head = m + '/' + d + '(' + '日月火水木金土'[new Date(y, m - 1, d).getDay()] + ')';
+      return (spans.length ? spans : ['']).map(s => head + s);
+    });
+  }
+  // 10個までは数字、それより多ければ文字の絵文字（どちらも、リアクションの検索ですぐ選べる）
+  function slotEmoji(i, count) {
+    if (count > 10) return String.fromCodePoint(0x1F1E6 + i);
+    return i === 9 ? '🔟' : (i + 1) + '\uFE0F\u20E3';
+  }
+  function slotText(title, slots, react) {
+    const name = title.trim();
+    if (!react) return (name ? ['📅 **' + name + '**'] : []).concat(slots.map(s => '・' + s)).join('\n');
+    // 文字の絵文字は、すぐ隣に並ぶと国旗に変わるので、1行に1つだけにする
+    return ['📅 **' + (name ? name + 'の' : '') + '日程調整**', '行ける日の絵文字を、リアクションで押してください！（いくつでもOK）', '']
+      .concat(slots.map((s, i) => slotEmoji(i, slots.length) + ' ' + s)).join('\n');
+  }
+  const currentSlots = () => buildSlots(dates, times).filter(s => !removed.has(s));
+
+  function moveMonth(n) { month = new Date(month.getFullYear(), month.getMonth() + n, 1); drawCalendar(); }
+  function drawCalendar() {
+    const y = month.getFullYear(), m = month.getMonth(), today = iso(new Date()), blank = month.getDay();
+    $('month').textContent = y + '年' + (m + 1) + '月';
+    $('prevMonth').disabled = iso(month) <= today;
+    const cells = [...'日月火水木金土'].map(w => make('span', '', w)).concat(Array.from({ length: blank }, () => make('i')));
+    for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) {
+      const day = iso(new Date(y, m, d)), w = (blank + d - 1) % 7;
+      const b = makeButton('day' + (w === 0 ? ' sun' : w === 6 ? ' sat' : ''), d, () => {
+        if (!dates.delete(day)) dates.add(day);
+        b.setAttribute('aria-pressed', String(dates.has(day)));
+        update();
+      });
+      b.setAttribute('aria-label', (m + 1) + '月' + d + '日');
+      b.setAttribute('aria-pressed', String(dates.has(day)));
+      b.disabled = day < today;
+      cells.push(b);
+    }
+    $('cal').replaceChildren(...cells);
+  }
+  function drawTimes() {
+    $('times').replaceChildren(...times.map((t, i) => {
+      const row = make('div', 'time-row');
+      const input = (key, label) => { const e = make('input'); e.type = 'time'; e.step = 300; e.value = t[key]; e.setAttribute('aria-label', label + (i + 1)); e.oninput = () => { t[key] = e.value; update(); }; return e; };
+      const del = makeButton('', '✕', () => { times.splice(i, 1); drawTimes(); update(); });
+      del.setAttribute('aria-label', '時間帯' + (i + 1) + 'を消す');
+      row.append(input('from', 'はじまり'), make('span', '', '〜'), input('to', 'おわり'), del);
+      return row;
+    }));
+  }
+  function addTime() { times.push({ from: '', to: '' }); drawTimes(); $('times').lastChild.querySelector('input').focus(); }
+  function setStyle(on) { react = on; update(); }
+  function update() {
+    const slots = currentSlots(), over = slots.length > MAX_SLOTS;
+    $('slotsLabel').textContent = '4. 候補' + (slots.length ? '（' + slots.length + '個）' : '');
+    $('slotsNote').textContent = !dates.size ? '日付をえらぶと、ここに候補が出ます' : over ? '候補は' + MAX_SLOTS + '個までです。あと' + (slots.length - MAX_SLOTS) + '個へらしてください'
+      : removed.size && buildSlots(dates, times).some(s => removed.has(s)) ? '外した候補があります' : '';
+    if (dates.size && buildSlots(dates, times).some(s => removed.has(s))) $('slotsNote').append(' ', makeButton('pick-btn', 'ぜんぶ戻す', () => { removed.clear(); update(); }));
+    $('slotsCard').hidden = !slots.length;
+    $('slots').replaceChildren(...slots.map(s => {
+      const row = make('div', 'slot-row'), del = makeButton('', '✕', () => { removed.add(s); update(); });
+      del.setAttribute('aria-label', s + 'を外す');
+      row.append(make('span', '', s), del);
+      return row;
+    }));
+    $('output').hidden = !slots.length || over;
+    $('styleReact').setAttribute('aria-pressed', String(react));
+    $('stylePlain').setAttribute('aria-pressed', String(!react));
+    $('preview').value = slotText($('title').value, slots, react);
+  }
+
+  /* ==================== 答えを集める ==================== */
+  const pollId = new URLSearchParams(location.search).get('id');
+  let poll = null, mine = [];
+  const pollUrl = () => location.origin + location.pathname + '?id=' + encodeURIComponent(pollId);
+  function inviteText(title, url) {
+    return '📅 **' + title + '** の日程を合わせます\n行ける日に ○△× を付けてください！\n' + url + '\n（先に、探究タウンアプリに入っておいてください）';
+  }
+  function pollError(r) {
+    if (r && r.message) return r.message;
+    return { not_found: 'この日程合わせは見つかりませんでした。消えたか、リンクがちがうようです', too_many: '今日はもういっぱいです。時間をおいてためしてください',
+      unknown_page: 'この機能は、いま準備中です', wrong_passphrase: '探究タウンアプリに入り直してから、もう一度開いてください', login_expired: '探究タウンアプリに入り直してから、もう一度開いてください',
+    }[r && r.error] || 'うまくつながりませんでした。少し待って、もう一度ためしてください';
+  }
+  async function askPoll(params) {
+    try { return await ask({ page: 'datepoll', ...params }); } catch (e) { return { error: 'offline' }; }
+  }
+  // 候補ごとに、○△×の人を集める。best：○がいちばん多い候補（同じなら△の多いほう。○が1人もいなければ無し）
+  function tally(p) {
+    const rows = p.slots.map((slot, i) => {
+      const by = Object.fromEntries(['○', '△', '×'].map(m => [m, p.answers.filter(a => a.marks[i] === m).map(a => a.name)]));
+      return { slot, by, points: by['○'].length * 1000 + by['△'].length };
+    });
+    const top = Math.max(...rows.map(r => r.points));
+    return rows.map(r => ({ ...r, best: r.by['○'].length > 0 && r.points === top }));
+  }
+  function resultText(p) {
+    return ['📅 **' + p.title + '** の答え（' + p.answers.length + '人）'].concat(tally(p).map(r => (r.best ? '⭐ ' : '・') + r.slot + '　○' + r.by['○'].length + ' △' + r.by['△'].length + ' ×' + r.by['×'].length)).join('\n');
+  }
+  const sameName = s => s.normalize('NFKC').replace(/\s/g, '').toLowerCase().replace(/(さん|くん|ちゃん|君|様)$/, '');
+  const myAnswer = () => poll.answers.find(a => $('myName').value.trim() && sameName(a.name) === sameName($('myName').value));
+
+  async function createPoll() {
+    if (!canAsk()) { $('createNote').textContent = '先に、探究タウンアプリに入ってください。上の「コピーする」は、このまま使えます'; return; }
+    $('btnCreate').disabled = true;
+    $('btnCreate').textContent = 'つくっています…';
+    const r = await askPoll({ action: 'create', title: $('title').value.trim(), slots: JSON.stringify(currentSlots()) });
+    if (r && r.id) { location.href = 'schedule.html?id=' + encodeURIComponent(r.id); return; }
+    $('btnCreate').disabled = false;
+    $('btnCreate').textContent = '📝 答えを集めるページをつくる';
+    $('createNote').textContent = pollError(r);
+  }
+  // 名前が前に答えた人と同じなら、その答えを入れておく
+  function fillMine() {
+    const a = myAnswer();
+    if (a) mine = [...a.marks];
+    drawAsks();
+  }
+  function drawAsks() {
+    $('btnRemove').hidden = !myAnswer();
+    $('asks').replaceChildren(...poll.slots.map((slot, i) => {
+      const row = make('div', 'ask-row'), box = make('div', 'marks');
+      box.append(...MARKS.map(m => {
+        const b = makeButton('mark', m, () => { mine[i] = m; [...box.children].forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+        b.setAttribute('aria-label', slot + ' ' + MARK_WORDS[m]);
+        b.setAttribute('aria-pressed', String(mine[i] === m));
+        return b;
+      }));
+      row.append(make('b', '', slot), box);
+      return row;
+    }));
+  }
+  function drawResult() {
+    $('pollTitle').textContent = poll.title;
+    $('resultLabel').textContent = 'みんなの答え（' + poll.answers.length + '人）';
+    $('result').replaceChildren(...(poll.answers.length ? tally(poll).map(r => {
+      const card = make('div', 'card' + (r.best ? ' best' : ''));
+      card.append(make('b', '', (r.best ? '⭐ ' : '') + r.slot), make('p', 'count', MARKS.map(m => m + ' ' + r.by[m].length).join('　')));
+      MARKS.filter(m => r.by[m].length).forEach(m => card.append(make('p', 'who', m + ' ' + r.by[m].join('・'))));
+      return card;
+    }) : [make('p', 'note', 'まだ、だれも答えていません')]));
+  }
+  function show(r) {
+    const ok = r && Array.isArray(r.slots) && Array.isArray(r.answers);
+    if (ok) poll = r;
+    $('message').textContent = ok ? '' : pollError(r);
+    if (poll) { $('poll').hidden = false; drawResult(); }
+    return ok;
+  }
+  async function loadPoll() {
+    $('message').textContent = '読み込んでいます…';
+    const first = !poll;
+    if (show(await askPoll({ action: 'get', id: pollId })) && first) fillMine();   // 更新のときは、押しかけの答えを消さない
+  }
+  async function sendAnswer() {
+    const name = $('myName').value.trim();
+    if (!name) { showError('探究ネームを入れてね。', 'btnSend'); return; }
+    if (poll.slots.some((s, i) => !mine[i])) { showError('まだ答えていない日があります。ぜんぶに ○△× を付けてね。', 'btnSend'); return; }
+    if (await send(name, mine.join(''))) { try { localStorage.setItem('pollName', name); } catch (e) { /* 覚えられなくても使える */ } showToast('答えを送りました！'); }
+  }
+  async function removeAnswer() {
+    if (!confirm('「' + $('myName').value.trim() + '」の答えを消しますか？')) return;
+    if (await send($('myName').value.trim(), '')) { mine = []; drawAsks(); showToast('答えを消しました'); }
+  }
+  async function send(name, marks) {
+    $('btnSend').disabled = $('btnRemove').disabled = true;
+    $('btnSend').textContent = '送っています…';
+    const r = await askPoll({ action: 'answer', id: pollId, name, marks });
+    $('btnSend').disabled = $('btnRemove').disabled = false;
+    $('btnSend').textContent = '答えを送る';
+    if (!show(r)) { $('message').textContent = ''; showError(pollError(r), 'btnSend'); return false; }
+    drawAsks();
+    return true;
+  }
+
+  /* ==================== はじめ ==================== */
+  if (pollId) {
+    $('needLogin').hidden = canAsk();
+    $('myName').value = kept('pollName') || '';
+    if (canAsk()) loadPoll();
+  } else {
+    $('maker').hidden = false;
+    drawCalendar(); drawTimes(); update();
+  }
+</script>
+</body>
+</html>

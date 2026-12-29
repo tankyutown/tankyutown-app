@@ -10,6 +10,7 @@ const PUBLIC_COLUMNS = [
   "thread_url", // メンバールーム（Discordのフォーラムのスレッド）へのリンク。Discordのツールが書き込む
   "emoji",      // メンバールームのタイトルの絵文字。Discordのツールが書き込む（1on1のお誘いの名前の一覧に使う）
   "インタビュー本文", "インタビュー画像URL", "インタビュー概要", "インタビュー担当者",
+  "クイズ",     // × の人は「このメンバーだれ？」クイズに出さない（quiz.html が使う）
 ];
 // index.html の FIELD_MAP の見出しが、すべて GAS から渡されること
 const html = fs.readFileSync(__dirname + '/../index.html', 'utf8');
@@ -60,7 +61,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
 {
   const group = fs.readFileSync(__dirname + '/../group.html', 'utf8');
   const tools = fs.readFileSync(__dirname + '/../tools.js', 'utf8');   // ツールのページの共通の部品
-  const menu = ['id="refreshBtn"', 'id="themeToggle"', 'id="logoutBtn"', 'id="groupLink" href="group.html"', 'id="hostLink" href="host.html"', 'id="questionLink" href="question.html"', 'id="commonLink" href="common.html"', 'id="staffLink"'].map((x) => html.indexOf(x));
+  const menu = ['id="refreshBtn"', 'id="themeToggle"', 'id="logoutBtn"', 'id="nearBtn"', 'id="groupLink" href="group.html"', 'id="hostLink" href="host.html"', 'id="questionLink" href="question.html"', 'id="commonLink" href="common.html"', 'id="scheduleLink" href="schedule.html"', 'id="quizLink" href="quiz.html"', 'id="staffLink"'].map((x) => html.indexOf(x));
   assert.ok(menu.every((x, i) => x > (menu[i - 1] || 0)));   // 設定 → ツール → 運営用
   assert.ok(group.includes('connect-src https://script.google.com https://*.googleusercontent.com https://aplyuvydodtifivlmcio.supabase.co;'));
   for (const name of ['APPS_SCRIPT_URL', 'LOGIN_API']) {   // index.html と同じ相手に聞く
@@ -119,6 +120,68 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     console.log('group.html: asking OK');
   })().catch((e) => { console.error(e); process.exit(1); });
   console.log('group.html: OK');
+}
+
+// 探究が近い人・クイズ・日程合わせ
+{
+  const read = (f) => fs.readFileSync(__dirname + '/../' + f, 'utf8');
+  const tools = read('tools.js'), quiz = read('quiz.html'), sch = read('schedule.html');
+  const csp = 'connect-src https://script.google.com https://*.googleusercontent.com https://aplyuvydodtifivlmcio.supabase.co;';
+  for (const page of [quiz, sch]) assert.ok(page.includes(csp) && !/innerHTML|fetch\(/.test(page));
+  const fn = (page, name) => page.match(new RegExp('  (?:async )?function ' + name + '\\([\\s\\S]*?\\n  \\}\\n'))[0];
+  const shuffle = tools.match(/function shuffle\([\s\S]*?\n\}\n/)[0];
+
+  // 近い人：共通のタグ・紹介文の言葉で選ぶ。珍しいタグほど上。手がかりの無い人・自分は出さない。1文字のタグは文から探さない
+  const near = new Function(html.match(/function findNearMembers\([\s\S]*?\n\}\n/)[0] + 'return findNearMembers;')();
+  const m = (tanq, tags, hobby = '') => ({ tanq, tags, hobby, tankyuu: '', work: '', genTags: ['🏫高校生'], loc: '東京' });
+  const me = m('わたし', ['料理', '宇宙', '本'], '写真をとること');
+  const all = [me, m('A', ['料理']), m('B', ['料理']), m('C', ['宇宙']), m('D', ['まち'], '休日は宇宙の動画'), m('E', ['写真']), m('F', [], '日本の山'), m('G', [])];
+  const got = near(me, all);
+  assert.deepStrictEqual(got.map((x) => x.m.tanq).slice(0, 3), ['C', 'A', 'B']);
+  assert.deepStrictEqual(got.map((x) => x.m.tanq).sort(), ['A', 'B', 'C', 'D', 'E']);
+  assert.deepStrictEqual([got.find((x) => x.m.tanq === 'D').mine, got.find((x) => x.m.tanq === 'E').theirs], [['宇宙'], ['写真']]);
+  assert.deepStrictEqual(near(m('x', []), all), []);
+
+  // クイズ：× の人は、正解にも選択肢にも出ない。名前は隠す。答えは1つに決まる。ひとまわりするまで同じ人は出ない
+  const consts = quiz.match(/const CHOICES[^\n]*/)[0];
+  const q = new Function(shuffle + consts + ['quizPeople', 'hideName', 'makeQuiz'].map((n) => fn(quiz, n)).join('') + 'return { quizPeople, hideName, makeQuiz };')();
+  const row = (n, tags, more = {}) => ({ '探究ネーム': n, '名前': '山田 ' + n, '探究タグ': tags, 'クイズ': '', '趣味・特技・好きなこと': '', ...more });
+  const rows = [row('あお', '料理・宇宙'), row('いと', '料理・宇宙'), row('うみ', '旅・海'), row('えま', '本・詩'), row('おと', '音楽・歌'), row('かぜ', '山'),
+    row('だめ', '料理・夢', { 'クイズ': '× 本人の希望' }), row('ふた', 'a・b'), row('ふた', 'c・d')];
+  const people = q.quizPeople(rows);
+  assert.deepStrictEqual(people.map((x) => x.name), ['あお', 'いと', 'うみ', 'えま', 'おと', 'かぜ']);
+  for (let t = 0; t < 100; t++) {
+    const used = new Set(), names = [];
+    for (let i = 0; i < 5; i++) {
+      const x = q.makeQuiz(people, used);
+      names.push(x.answer.name);
+      assert.strictEqual(new Set(x.choices).size, 4);
+      assert.ok(x.choices.includes(x.answer.name));
+      assert.ok(!(x.choices.includes('あお') && x.choices.includes('いと') && ['あお', 'いと'].includes(x.answer.name)));   // 同じタグの2人
+    }
+    assert.deepStrictEqual(names.sort(), ['あお', 'いと', 'うみ', 'えま', 'おと']);   // タグが1つの人は、正解にしない
+  }
+  assert.strictEqual(q.makeQuiz(people.slice(0, 3), new Set()), null);
+  assert.strictEqual(q.hideName('あおです。山田と呼んで', { name: 'あお', real: '山田 太郎' }), '○○です。○○と呼んで');
+  assert.strictEqual(q.hideName('空が好き', { name: '空', real: '' }), '');
+  assert.ok(quiz.includes("'クイズ' in rows[0]") && !/世代|誕生日|写真URL/.test(quiz.slice(quiz.indexOf('<script src'))));
+
+  // 日程合わせ：日付×時間帯を順に並べる。年をまたいでも順番どおり。Discord の絵文字は最大20個
+  const s = new Function(['buildSlots', 'slotEmoji', 'slotText', 'tally', 'resultText'].map((n) => fn(sch, n)).join('') + 'return { buildSlots, slotEmoji, slotText, tally, resultText };')();
+  const slots = s.buildSlots(['2027-01-05', '2026-12-31'], [{ from: '20:00', to: '21:00' }, { from: '09:30', to: '' }, { from: '', to: '' }, { from: '20:00', to: '21:00' }]);
+  assert.deepStrictEqual(slots, ['12/31(木) 9:30〜', '12/31(木) 20:00〜21:00', '1/5(火) 9:30〜', '1/5(火) 20:00〜21:00']);
+  assert.deepStrictEqual(s.buildSlots(['2027-01-05'], []), ['1/5(火)']);
+  assert.strictEqual(s.slotText('会議', ['1/5(火)'], false), '📅 **会議**\n・1/5(火)');
+  assert.strictEqual(s.slotText('', ['1/5(火)'], false), '・1/5(火)');
+  assert.ok(s.slotText(' 会議 ', ['1/5(火)'], true).startsWith('📅 **会議の日程調整**\n') && s.slotText('', ['1/5(火)'], true).endsWith('\n1️⃣ 1/5(火)'));
+  for (const n of [10, 20]) assert.strictEqual(new Set(Array.from({ length: n }, (_, i) => s.slotEmoji(i, n))).size, n);
+  assert.deepStrictEqual([s.slotEmoji(9, 10), s.slotEmoji(0, 11), s.slotEmoji(19, 20)], ['🔟', '🇦', '🇹']);
+  const p = { title: 't', slots: ['a', 'b', 'c'], answers: [{ name: 'A', marks: '○○×' }, { name: 'B', marks: '○○△' }, { name: 'C', marks: '△×△' }] };
+  assert.deepStrictEqual(s.tally(p).map((x) => x.best), [true, false, false]);
+  assert.deepStrictEqual(s.tally({ ...p, answers: [] }).map((x) => x.best), [false, false, false]);
+  assert.strictEqual(s.resultText(p), '📅 **t** の答え（3人）\n⭐ a　○2 △1 ×0\n・b　○2 △0 ×1\n・c　○0 △2 ×1');
+  assert.strictEqual(sch.match(/const MAX_SLOTS = (\d+)/)[1], '20');   // tankyutown/tankyutown の gas/date_poll.gs の POLL_MAX_SLOTS と同じ
+  console.log('near, quiz.html, schedule.html: OK');
 }
 
 // 進行ツール：話題ガチャ・順番くじ・タイマー
@@ -181,8 +244,8 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   assert.ok(csp(common).includes('connect-src https://script.google.com https://*.googleusercontent.com https://aplyuvydodtifivlmcio.supabase.co;'));
   assert.ok(!/innerHTML|\bask\(|fetch\(|localStorage\.set/.test(question + common) && !/remember\(/.test(question + common));
   // 部品を変えたとき、古い tools.js が端末に残っていても混ざらないよう、全部のページで同じ番号を付ける
-  const vers = ['group.html', 'host.html', 'question.html', 'common.html'].flatMap((f) => [...read(f).matchAll(/tools\.(?:js|css)\?v=(\d+)/g)].map((m) => m[1]));
-  assert.deepStrictEqual([vers.length, new Set(vers).size], [8, 1]);
+  const vers = ['group.html', 'host.html', 'question.html', 'common.html', 'quiz.html', 'schedule.html'].flatMap((f) => [...read(f).matchAll(/tools\.(?:js|css)\?v=(\d+)/g)].map((m) => m[1]));
+  assert.deepStrictEqual([vers.length, new Set(vers).size], [12, 1]);
 
   const q = new Function(shuffle + question.slice(question.indexOf('  const LENSES = '), question.indexOf('  const used = ')) + 'return { LENSES, takeThree, fillWord };')();
   assert.ok(q.LENSES.length === 12 && q.LENSES.every(([, t]) => t.split('○○').length === 2));
@@ -283,7 +346,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   assert.deepStrictEqual([ok.unlocked, ok.shown, ok.saved.pass, ok.error, ok.home], [true, rows, 'あいことば', '', true]);
   // 合言葉は URL に付けず、本文で送る
   assert.deepStrictEqual(ok.sent, ['https://example.com', 'POST', String(new URLSearchParams({ page: 'members', pass: 'あいことば' }))]);
-  for (const f of ['index.html', 'group.html', 'host.html', 'question.html', 'common.html', 'tools.js', 'staff.html']) {
+  for (const f of ['index.html', 'group.html', 'host.html', 'question.html', 'common.html', 'quiz.html', 'schedule.html', 'tools.js', 'staff.html']) {
     const page = fs.readFileSync(__dirname + '/../' + f, 'utf8');
     assert.ok(!/[?&]pass=/.test(page) && !/APPS_SCRIPT_URL\s*(\+|\})/.test(page), f + ' が合言葉を URL に付けている');
   }

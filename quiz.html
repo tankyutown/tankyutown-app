@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>このメンバーだれ？クイズ｜探究タウンアプリ</title>
+<!-- 探究タグと趣味をヒントに、4人の中から当てる。本名・世代・地域・誕生日・写真は出さない。探究者DBの「クイズ」列が × の人は出さない。結果は、どこにも送らない・残さない -->
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline'; connect-src https://script.google.com https://*.googleusercontent.com https://aplyuvydodtifivlmcio.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="images/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { /* 端末の設定に合わせる */ }</script>
+<link rel="stylesheet" href="tools.css?v=2">
+<style>
+  .hints { display: flex; flex-direction: column; gap: 10px; }
+  .hints li { list-style: none; }
+  .hints .tag { padding: 4px 14px; font-size: 16px; }
+  .hints .text { font-size: 15px; overflow-wrap: anywhere; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .choice { min-height: 60px; padding: 8px 12px; font-size: 16px; font-weight: 700; background: var(--card); border: 2px solid var(--line); border-radius: 18px; overflow-wrap: anywhere; }
+  .choice:disabled { cursor: default; opacity: .6; }
+  .choice.right { opacity: 1; color: var(--on-yellow); background: var(--yellow); border-color: var(--yellow); }
+  .choice.wrong { opacity: 1; border-color: light-dark(#B3261E, #FFB4A9); }
+  .answer { margin-top: 14px; border-top: 6px solid var(--yellow); }
+  .answer h2 { font-size: 17px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main class="container">
+  <a class="back" href="./">← 探究タウンアプリにもどる</a>
+  <h1>❓ このメンバーだれ？クイズ</h1>
+  <p class="subtitle">探究タグと趣味をヒントに、だれのことか当ててみよう</p>
+
+  <div class="card" id="needLogin" hidden>
+    <p>先に、探究タウンアプリに入ってください。そのあとで、もう一度このページを開いてね。</p>
+    <a class="back" href="./">探究タウンアプリをひらく →</a>
+  </div>
+  <p class="note" id="message" role="status"></p>
+
+  <div id="tool" hidden>
+    <p class="section-label" id="score"></p>
+    <div class="card">
+      <ul class="hints" id="hints"></ul>
+      <button type="button" class="btn-sub" id="btnHint" style="margin-top:12px" onclick="moreHint()"></button>
+    </div>
+    <div class="choices" id="choices"></div>
+    <div class="card answer" id="answer" role="status" hidden></div>
+    <button type="button" class="btn-main" id="btnNext" hidden onclick="next()">つぎの問題 →</button>
+  </div>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="tools.js?v=2"></script>
+<script>
+  const CHOICES = 4, TAG_HINTS = 3, HOBBY_LENGTH = 60;
+  let people = [], used = new Set(), quiz = null, shown = 0, asked = 0, hit = 0;
+
+  // GAS から届いた一覧 → クイズに出してよい人。「クイズ」が × の人は、正解にも選択肢にも出さない。同じ探究ネームが2人いれば、どちらも出さない
+  function quizPeople(rows) {
+    const line = v => String(v == null ? '' : v).split(/\r?\n/)[0].trim();
+    const list = rows.filter(r => !/^[×✕✖╳xXｘＸ]/.test(line(r['クイズ']))).map(r => ({
+      name: line(r['探究ネーム']), real: line(r['名前']), room: line(r['thread_url']),
+      tags: [...new Set(String(r['探究タグ'] || '').split('・').map(t => t.trim()).filter(Boolean))],
+      hobby: String(r['趣味・特技・好きなこと'] || '').replace(/\s+/g, ' ').trim(),
+    }));
+    return list.filter(p => p.name && list.filter(x => x.name === p.name).length === 1);
+  }
+  // 趣味の文から、答えの名前を隠す。隠しきれない短い名前（1文字）が入っている文は、使わない
+  function hideName(text, p) {
+    const words = [p.name, p.real, ...p.real.split(/\s+/)].filter(Boolean).sort((a, b) => b.length - a.length);
+    for (const w of words) {
+      if (w.length < 2 && text.includes(w)) return '';
+      text = text.split(w).join('○○');
+    }
+    return text.length > HOBBY_LENGTH ? text.slice(0, HOBBY_LENGTH) + '…' : text;
+  }
+  // 1問つくる → { answer, choices: [名前], hints: [{ tag } か { text }] }。つくれなければ null
+  // ひとまわりするまで、同じ人は出ない。ヒントのタグを全部持っている別の人は、答えが2つになるので選択肢に入れない
+  function makeQuiz(all, done) {
+    const able = all.filter(p => p.tags.length >= 2);
+    let left = able.filter(p => !done.has(p.name));
+    if (!left.length) { done.clear(); left = able; }
+    for (const answer of shuffle(left)) {
+      const tags = shuffle(answer.tags).slice(0, TAG_HINTS), hobby = hideName(answer.hobby, answer);
+      const others = shuffle(all.filter(p => p !== answer && !tags.every(t => p.tags.includes(t)))).slice(0, CHOICES - 1);
+      if (others.length < CHOICES - 1) continue;
+      done.add(answer.name);
+      return { answer, choices: shuffle([answer, ...others]).map(p => p.name), hints: tags.map(tag => ({ tag })).concat(hobby ? [{ text: hobby }] : []) };
+    }
+    return null;
+  }
+
+  function moreHint() {
+    shown = Math.min(shown + 1, quiz.hints.length);
+    $('hints').replaceChildren(...quiz.hints.slice(0, shown).map((h, i) => {
+      const li = make('li');
+      li.append(make('p', 'hint', 'ヒント' + (i + 1) + (h.tag ? '：探究タグ' : '：趣味・好きなこと')), h.tag ? make('span', 'tag c-attr4', h.tag) : make('p', 'text', h.text));
+      return li;
+    }));
+    const left = quiz.hints.length - shown;
+    $('btnHint').hidden = !left;
+    $('btnHint').textContent = '💡 つぎのヒント（あと' + left + 'つ）';
+  }
+  function next() {
+    quiz = makeQuiz(people, used);
+    $('tool').hidden = !quiz;
+    if (!quiz) { $('message').textContent = '探究タグのあるメンバーが少なくて、問題がつくれませんでした'; return; }
+    shown = 0;
+    $('answer').hidden = $('btnNext').hidden = true;
+    $('score').textContent = (asked + 1) + '問目' + (asked ? '（' + asked + '問中 ' + hit + '問 正解）' : '');
+    $('choices').replaceChildren(...quiz.choices.map(n => makeButton('choice', n, () => choose(n))));
+    moreHint();
+    window.scrollTo(0, 0);
+  }
+  function choose(name) {
+    const a = quiz.answer, ok = name === a.name, at = shown;
+    asked++;
+    if (ok) hit++;
+    [...$('choices').children].forEach(b => {
+      b.disabled = true;
+      if (b.textContent === a.name) b.classList.add('right'); else if (b.textContent === name) b.classList.add('wrong');
+    });
+    shown = quiz.hints.length - 1;
+    moreHint();   // 残りのヒントも見せる
+    const card = [make('h2', '', (ok ? '🎉 正解！ ' : '答えは ') + a.name + 'さん'), make('p', 'hint', ok ? 'ヒント' + at + 'つで当たりました' : '新しい一面を知れたかも')];
+    if (/^https:\/\/(\w+\.)?discord\.com\//.test(a.room)) {
+      const link = make('a', 'back', '🏠 ' + a.name + 'さんのメンバールームへ →');
+      link.href = a.room; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      card.push(link);
+    }
+    $('answer').replaceChildren(...card);
+    $('answer').hidden = $('btnNext').hidden = false;
+    $('score').textContent = asked + '問中 ' + hit + '問 正解';
+    $('btnNext').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
+  // 「クイズ」列の × をすぐ効かせるため、端末が覚えている一覧は使わず、毎回聞く
+  async function start() {
+    $('message').textContent = 'メンバーを読み込んでいます…';
+    let rows = null;
+    try { rows = await ask({ page: 'members' }); } catch (e) { /* 下で知らせる */ }
+    if (!Array.isArray(rows)) { $('message').textContent = 'メンバーの一覧を読み込めませんでした。少し待って、このページを開き直してください'; return; }
+    if (!rows.length || !('クイズ' in rows[0])) { $('message').textContent = 'クイズは、いま準備中です'; return; }   // 列が無いと、出たくない人が分からない
+    $('message').textContent = '';
+    people = quizPeople(rows);
+    next();
+  }
+  $('needLogin').hidden = canAsk();
+  if (canAsk()) start();
+</script>
+</body>
+</html>

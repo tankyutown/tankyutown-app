@@ -1,4 +1,4 @@
-// 「ツール」のページ（group.html・host.html・question.html・common.html）の共通の部品。ここを変えたら、全部のページを確かめる
+// 「ツール」のページ（group.html・host.html・question.html・common.html・schedule.html・quiz.html）の共通の部品。ここを変えたら、全部のページを確かめる
 const $ = id => document.getElementById(id);
 function make(tag, cls, text) {
   const el = document.createElement(tag);
