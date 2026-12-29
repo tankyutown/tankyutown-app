@@ -1,0 +1,20 @@
+/* ツールのページと運営用のページの、いちばん上の帯（header.js）。高さや形は index.html の .header・.menu にそろえる */
+/* 色の名前（--card など）は、tools.css と staff.html の両方にあるものだけを使う */
+html { scroll-padding-top: 76px; }
+body { padding-top: 76px; }
+.app-header { position: fixed; top: 0; left: 0; right: 0; z-index: 9; display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 2rem;
+  background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+.app-home { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 18px; font-weight: 700; letter-spacing: .1em; color: var(--ink); text-decoration: none; }
+.app-home img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+.app-menu { position: relative; }
+.app-menu-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 40px; height: 40px; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
+.app-menu-btn span { width: 16px; height: 2px; border-radius: 2px; background: var(--ink); }
+.app-menu-btn:hover, .app-menu-btn[aria-expanded="true"], .app-item:hover, .app-item[aria-current] { background: var(--glow); }
+.app-list { position: absolute; top: calc(100% + 6px); right: 0; min-width: 200px; max-height: calc(100dvh - 72px); padding: 6px; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 10px 26px rgb(119 91 38 / .16); }
+.app-list[hidden] { display: none; }
+.app-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; font: inherit; font-size: 14px; text-align: left; text-decoration: none; white-space: nowrap; color: var(--ink); background: none; border: 0; border-radius: 14px; cursor: pointer; }
+.app-item[aria-current] { font-weight: 700; }
+.app-list hr { margin: 6px 8px; border: 0; border-top: 1px solid var(--line); }
+.app-staff { color: var(--sub); }
+.app-home:focus-visible, .app-menu-btn:focus-visible, .app-item:focus-visible { outline: 3px solid light-dark(#306AA7, #8DB8E0); outline-offset: 1px; }
+@media (max-width: 600px) { .app-header { padding: 0 1rem; } }

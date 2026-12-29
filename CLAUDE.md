@@ -18,6 +18,7 @@ Discordのツールのリポジトリ（tankyutown/tankyutown）の `CLAUDE.md` 
 - `quiz.html`（メンバークイズ）は、探究者DB の `クイズ` 列が `×` の人を出さない。**列が無いときに「準備中」にする確認を外さない**。ヒントは探究タグと趣味だけ。
 - `schedule.html`（日程合わせ）は、文をつくるだけなら何も送らない。答えを集めるときだけ GAS（`page=datepoll`、`gas/date_poll.gs`）に送る。
 - ツールのページの共通の部品は `tools.js`・`tools.css`。変えたら、全部のツールのページを確かめ、`?v=` の番号を全ページそろえて増やす。
+- いちばん上の帯と右上のメニューは、どのページにも出す（`index.html` は直接、ほかは `header.js`・`header.css`）。ツールを足すときは両方に足す。新しいページにも `header.js` を読み込む。
 - `staff.html` は運営用の統計サイト。GAS とは `page=stats` でやり取りする（GAS 側は tankyutown/tankyutown の `gas/stats.gs`）。このリポジトリは公開なので、本物の数字を書かない。発信用の「5名未満はまとめる」を外さない。
 - 変えたら `node tests/page.test.js` を流す。GitHub に送ると Actions「テスト」も流れるので、結果を確かめる。ページはブラウザで開いて、偽のデータで表示を確かめる。
 - メンバーが書いた文字（名前・タグ・リンクなど）を `innerHTML` に入れるときは、必ず `escapeHtml()` を通す。リンクは http/https のものだけにする。

@@ -11,6 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
 <script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { /* 端末の設定に合わせる */ }</script>
 <link rel="stylesheet" href="tools.css?v=2">
+<link rel="stylesheet" href="header.css?v=1">
 <style>
   .topic { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 210px; margin-top: 14px; text-align: center; border-top: 6px solid var(--yellow); }
   .topic-text { font-size: 22px; font-weight: 700; line-height: 1.6; overflow-wrap: anywhere; }
@@ -46,14 +47,14 @@
   .big .clock-bar { height: 2.4vmin; }
   .big .clock-btns { width: min(520px, 100%); margin: 3vmin auto 0; }
   /* ほかのタブを見ているあいだも、残り時間が分かるように */
-  .mini { position: sticky; top: 8px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; margin-top: 10px; padding: 0 18px; font-weight: 700; color: var(--on-yellow); background: var(--yellow); border: 0; border-radius: 999px; box-shadow: var(--shadow); }
+  .mini { position: sticky; top: 72px; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; margin-top: 10px; padding: 0 18px; font-weight: 700; color: var(--on-yellow); background: var(--yellow); border: 0; border-radius: 999px; box-shadow: var(--shadow); }
   .mini span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .mini span:last-child { font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
+<script src="header.js?v=1"></script>
 <main class="container">
-  <a class="back" href="./">← 探究タウンアプリにもどる</a>
   <h1>🎤 進行ツール</h1>
   <p class="subtitle">話題を出す・順番を決める・時間を計る。進行役の1人が動かして、画面を見せながら使います</p>
 
