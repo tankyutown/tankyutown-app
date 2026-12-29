@@ -2807,7 +2807,7 @@ const OOO_ERRORS = {
   not_found: "この人には、いまは使えません。",
   bad_request: "お誘いを作れませんでした。自分自身をえらんでいないか、理由が長すぎないか確かめてください。",
   no_member: "あなたの行が探究者DBに見つからないため、いまは使えません。運営に声をかけてください。",
-  wrong_passphrase: "合言葉が変わったようです。ページを開き直してください。",
+  wrong_passphrase: "合言葉が変わったようです。書いた文を残したいときはコピーしてから、ページを開き直して、新しい合言葉を入れてください。",
   too_many_attempts: PASS_MESSAGES.too_many_attempts,
 };
 
@@ -2851,7 +2851,7 @@ function renderOneOnOneResult(out, m, r, selfNo, reasonText) {
   bridge.onclick = async () => {
     bridge.disabled = true;
     const b = await oooCall({ action: "bridge", target: m.memberNo, self: selfNo, reason: reasonText });
-    bridge.textContent = b && b.ok ? "✅ 運営に伝えました" : b && b.error === "limit" ? "今日はもういっぱいです。明日またお願いします" : "伝えられませんでした";
+    bridge.textContent = b && b.ok ? "✅ 運営に伝えました" : b && b.error === "limit" ? "今日はもういっぱいです。明日またお願いします" : b && b.error === "wrong_passphrase" ? OOO_ERRORS.wrong_passphrase : "伝えられませんでした";
   };
   btns.appendChild(bridge);
   out.appendChild(btns);

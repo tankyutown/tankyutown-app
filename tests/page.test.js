@@ -268,6 +268,26 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   console.log('host.html: OK');
 }
 
+// 合言葉が変わったときの案内：GAS に聞くページは、どれも共通の部品で知らせる
+{
+  const read = (f) => fs.readFileSync(__dirname + '/../' + f, 'utf8'), tools = read('tools.js');
+  const askers = fs.readdirSync(__dirname + '/..').filter((f) => /\.html$/.test(f) && /tools\.js/.test(read(f)) && /\bask\(|loadMemberNames\(/.test(read(f)));
+  assert.deepStrictEqual(askers.sort(), ['common.html', 'group.html', 'quiz.html', 'schedule.html']);
+  for (const f of askers) {
+    assert.ok(/tellFailure\(/.test(read(f)), f);
+    assert.ok(!/wrong_passphrase|login_expired|入り直/.test(read(f)), f + ' に、別の案内が書いてある');
+  }
+  const tell = new Function('make', tools.match(/function needsEntry\(.*\n/)[0] + tools.match(/function tellFailure\([\s\S]*?\n\}/)[0] + '; return tellFailure;')((t, c, text) => ({ text }));
+  const say = (error) => { const el = { append(...x) { this.more = x; } }; tell(el, error, '少し待って', '押してね', 'だめでした。'); return el; };
+  for (const e of ['wrong_passphrase', 'login_expired', 'not_allowed']) {
+    const el = say(e);
+    assert.ok(el.textContent.startsWith('だめでした。合言葉が変わったか'));
+    assert.deepStrictEqual([el.more[0].href, el.more[0].target, el.more[1]], ['./', '_blank', '入り直したら、ここにもどって、押してね']);
+  }
+  for (const e of [undefined, 'offline', 'too_many']) assert.deepStrictEqual([say(e).textContent, say(e).more], ['だめでした。少し待って', undefined]);
+  console.log('entry note: OK');
+}
+
 // 入力を残す：もどす・消してはじめから・空なら覚えない
 {
   const tools = fs.readFileSync(__dirname + '/../tools.js', 'utf8');

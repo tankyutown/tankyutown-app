@@ -141,7 +141,7 @@
     $('message').textContent = 'メンバーを読み込んでいます…';
     let rows = null;
     try { rows = await ask({ page: 'members' }); } catch (e) { /* 下で知らせる */ }
-    if (!Array.isArray(rows)) { $('message').textContent = membersNote(rows && rows.error, '少し待って、このページを開き直してください'); return; }
+    if (!Array.isArray(rows)) { tellFailure($('message'), rows && rows.error, 'メンバーの一覧を読み込めませんでした。少し待って、このページを開き直してください', 'このページを開き直してください'); return; }
     if (!rows.length || !('クイズ' in rows[0])) { $('message').textContent = 'クイズは、いま準備中です'; return; }   // 列が無いと、出たくない人が分からない
     $('message').textContent = '';
     people = quizPeople(rows);

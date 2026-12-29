@@ -235,7 +235,7 @@ const stored=v=>{try{if(v===undefined)return localStorage.getItem(PASS_KEY);v?lo
 const gate=(m,wait)=>{$('head').hidden=$('app').hidden=true;$('gate').hidden=false;$('msg').textContent=m||'';$('msg').className=wait?'wait':'';$('gate').querySelector('.go').disabled=!!wait};
 async function load(pass){gate('読み込み中…',true);
 try{const res=await fetch(APPS_SCRIPT_URL,{method:'POST',body:new URLSearchParams({page:'stats',pass})});if(!res.ok)throw new Error('通信に失敗しました（'+res.status+'）');const d=await res.json();
-if(d.error=='wrong_passphrase'){stored('');return gate('合言葉が違います。もう一度入れてください。')}
+if(d.error=='wrong_passphrase'){const was=stored()===pass;stored('');return gate(was?'合言葉が変わったようです。新しい合言葉を入れてください。':'合言葉が違います。もう一度入れてください。')}
 if(d.error=='too_many_attempts')throw new Error('合言葉のまちがいが続いたため、いまは受け付けを止めています。10分ほどたってから、もう一度試してください。');
 if(d.error=='not_configured')throw new Error('準備中です（合言葉がまだ設定されていません）');
 if(d.error=='unknown_page')throw new Error('GAS の準備がまだです（新しいバージョンでのデプロイが必要です）');

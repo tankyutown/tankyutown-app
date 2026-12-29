@@ -113,7 +113,7 @@
     if (names.length < 2) return;
     if (!memberNames) {
       try { memberNames = await loadMemberNames(); }
-      catch (e) { if (now === names) $('message').textContent = membersNote(e.message, '少し待って、このページを開き直してください'); return; }
+      catch (e) { if (now === names) tellFailure($('message'), e.message, 'メンバーの一覧を読み込めませんでした。少し待って、このページを開き直してください', 'このページを開き直してください'); return; }
       if (now !== names) return;   // 待っているあいだに、えらび直した
     }
     // 名前が一覧に無い人（手で入れた名前など）と、同じ名前が2人いる人は、タグが分からないので外す

@@ -66,6 +66,7 @@ h1 { margin: 4px 0 2px; font-size: 22px; line-height: 1.4; }
 
 .pick-btn { min-height: 36px; margin-left: auto; padding: 0 14px; font-size: 13px; font-weight: 700; color: var(--head); background: var(--glow); border: 1px solid var(--line); border-radius: 999px; }
 .note { margin: 0 4px 10px; font-size: 13px; color: var(--sub); }
+.entry-link { display: flex; align-items: center; min-height: 44px; font-weight: 700; color: var(--head); }
 .draft-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .decide { margin-top: 12px; }
 .btn-main:disabled, .btn-sub:disabled { opacity: .55; cursor: default; }

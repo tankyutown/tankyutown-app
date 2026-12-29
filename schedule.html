@@ -201,7 +201,7 @@
   function pollError(r) {
     if (r && r.message) return r.message;
     return { not_found: 'この日程合わせは見つかりませんでした。消えたか、リンクがちがうようです', too_many: '今日はもういっぱいです。時間をおいてためしてください',
-      unknown_page: 'この機能は、いま準備中です', wrong_passphrase: '探究タウンアプリに入り直してから、もう一度開いてください', login_expired: '探究タウンアプリに入り直してから、もう一度開いてください',
+      unknown_page: 'この機能は、いま準備中です',
     }[r && r.error] || 'うまくつながりませんでした。少し待って、もう一度ためしてください';
   }
   async function askPoll(params) {
@@ -230,13 +230,14 @@
     if (r && r.id) { made = true; location.href = 'schedule.html?id=' + encodeURIComponent(r.id); return; }
     $('btnCreate').disabled = false;
     $('btnCreate').textContent = '📝 答えを集めるページをつくる';
-    $('createNote').textContent = pollError(r);
+    tellFailure($('createNote'), r && r.error, pollError(r), 'もう一度「答えを集めるページをつくる」を押してください');
   }
   // 名前が前に答えた人と同じなら、その答えを入れておく
   function fillMine() {
     const a = myAnswer();
     if (a) mine = [...a.marks];
-    drawAsks();
+    // 前の答えが無ければ、ボタンは作り直さない（名前を入れてすぐ押した1回目が、効かなくなるため）
+    if (a || !$('asks').children.length) drawAsks(); else $('btnRemove').hidden = true;
   }
   function drawAsks() {
     $('btnRemove').hidden = !myAnswer();
@@ -265,7 +266,7 @@
   function show(r) {
     const ok = r && Array.isArray(r.slots) && Array.isArray(r.answers);
     if (ok) poll = r;
-    $('message').textContent = ok ? '' : pollError(r);
+    if (ok) $('message').textContent = ''; else tellFailure($('message'), r && r.error, pollError(r), poll ? 'もう一度「更新」を押してください' : 'このページを開き直してください');
     if (poll) { $('poll').hidden = false; drawResult(); }
     return ok;
   }
@@ -290,7 +291,7 @@
     const r = await askPoll({ action: 'answer', id: pollId, name, marks });
     $('btnSend').disabled = $('btnRemove').disabled = false;
     $('btnSend').textContent = '答えを送る';
-    if (!show(r)) { $('message').textContent = ''; showError(pollError(r), 'btnSend'); return false; }
+    if (!show(r)) { $('message').textContent = ''; showError(pollError(r), 'btnSend', { error: r && r.error, then: 'もう一度ためしてください' }); return false; }
     drawAsks();
     return true;
   }

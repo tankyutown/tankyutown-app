@@ -35,14 +35,15 @@ function showToast(msg) {
   setTimeout(function() { toast.classList.remove('show'); }, 2200);
 }
 
-function showError(msg, afterElId) {
+// failure：GAS に断られたとき { error, then }。入り直しの案内は、読んで押せるように消さない
+function showError(msg, afterElId, failure) {
   var existing = document.querySelector('.error-msg');
   if (existing) existing.remove();
   var div = document.createElement('div');
   div.className = 'error-msg';
-  div.textContent = msg;
+  if (failure) tellFailure(div, failure.error, msg, failure.then); else div.textContent = msg;
   document.getElementById(afterElId).insertAdjacentElement('afterend', div);
-  setTimeout(function() { div.remove(); }, 5000);
+  if (!failure || !needsEntry(failure.error)) setTimeout(function() { div.remove(); }, 5000);
 }
 
 function shuffle(arr) {
@@ -96,6 +97,18 @@ async function renewLogin(login) {
 }
 // 合言葉が変わった・ログインが切れたとき（待っても直らないので、入り直してもらう）
 function needsEntry(error) { return ['wrong_passphrase', 'login_expired', 'not_allowed'].includes(error); }
+// うまくいかなかったことを知らせる。入り直せば直るときは、どのページでも同じ案内とリンクを出す（GAS に聞くところは、必ずこれを使う）
+// otherwise：それ以外のときの文、then：入り直したあとにすること、lead：どちらのときも、はじめに書く文
+// リンクは別のタブで開く。このページの入力や結果を残し、もどってすぐ続けられるように
+function tellFailure(el, error, otherwise, then, lead) {
+  el.textContent = (lead || '') + (needsEntry(error) ? '合言葉が変わったか、ログインが切れたようです。' : otherwise);
+  if (!needsEntry(error)) return;
+  var link = make('a', 'entry-link', '探究タウンアプリに入り直す →');
+  link.href = './';
+  link.target = '_blank';
+  link.rel = 'noopener';
+  el.append(link, '入り直したら、ここにもどって、' + then);
+}
 
 /* ==================== メンバーからえらぶ ==================== */
 
@@ -114,11 +127,6 @@ async function loadMemberNames() {
     tags: String(r['探究タグ'] || '').split('・').map(function(x) { return x.trim(); }).filter(Boolean) }; })
     .filter(function(m) { return m.name; })
     .sort(function(a, b) { return (a.yomi || a.name).localeCompare(b.yomi || b.name, 'ja'); });
-}
-
-// 一覧を読み込めなかったときに出す文。otherwise：待てば直りそうなときの文
-function membersNote(error, otherwise) {
-  return 'メンバーの一覧を読み込めませんでした。' + (needsEntry(error) ? '探究タウンアプリを開いて入り直してから、もう一度ためしてください' : otherwise);
 }
 
 // えらぶ画面を開く。used：もう入れた人（出さない）。done：えらんだ名前を受け取る。max：えらべる人数（無ければ何人でも）
@@ -144,7 +152,7 @@ async function pickMembers(title, used, done, max) {
   box.showModal();
   if (memberNames) return;
   try { memberNames = await loadMemberNames(); if (box.isConnected) renderPicker(); }
-  catch (e) { list.textContent = membersNote(e.message, '少し待って、もう一度ためしてください'); }
+  catch (e) { tellFailure(list, e.message, 'メンバーの一覧を読み込めませんでした。少し待って、もう一度ためしてください', 'もう一度「えらぶ」を押してください'); }
 }
 
 function renderPicker() {

@@ -17,6 +17,7 @@ Discordのツールのリポジトリ（tankyutown/tankyutown）の `CLAUDE.md` 
 - `host.html`（進行ツール）・`question.html`（問いづくり）・`common.html`（共通点さがし）は、入れた名前や文をどこにも送らない。`common.html` に出すのは探究ネームと探究タグだけ。
 - `quiz.html`（メンバークイズ）は、探究者DB の `クイズ` 列が `しない`（`×`）の人を出さない。**列が無いときに「準備中」にする確認を外さない**。ヒントは探究タグと趣味だけ。
 - `schedule.html`（日程合わせ）は、文をつくるだけなら何も送らない。答えを集めるときだけ GAS（`page=datepoll`、`gas/date_poll.gs`）に送る。
+- **合言葉が変わった・ログインが切れたときの案内は、どのツールでも同じにする。** GAS に聞いて断られたところでは、必ず `tools.js` の `tellFailure`（`showError` なら3つ目の引数）を使う（「少し待って」とだけ書かない）。
 - ツールのページの共通の部品は `tools.js`・`tools.css`。変えたら、全部のツールのページを確かめ、`?v=` の番号を全ページそろえて増やす。
 - いちばん上の帯と右上のメニューは、どのページにも出す（`index.html` は直接、ほかは `header.js`・`header.css`）。ツールを足すときは両方に足す。新しいページにも `header.js` を読み込む。
 - `staff.html` は運営用の統計サイト。GAS とは `page=stats` でやり取りする（GAS 側は tankyutown/tankyutown の `gas/stats.gs`）。このリポジトリは公開なので、本物の数字を書かない。発信用の「5名未満はまとめる」を外さない。

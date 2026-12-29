@@ -173,9 +173,7 @@
         return { ok: true, note: '前と同じ組み合わせを、なるべく避けて分けました' };
       }
       if (got && got.error === 'bad_request' && got.message) return { ok: false, note: 'くじ引きで分けました（' + got.message + '）' };
-      if (got && ['wrong_passphrase', 'login_expired', 'not_allowed'].includes(got.error)) {
-        return { ok: false, note: 'くじ引きで分けました。探究タウンアプリを開いて入り直すと、前と同じ組み合わせを避けられます' };
-      }
+      if (got && needsEntry(got.error)) return { ok: false, note: 'くじ引きで分けました。', error: got.error };
     } catch (e) { /* つながらない。下の文を出す */ }
     return { ok: false, note: 'いまは前の記録を確かめられないので、くじ引きで分けました。少し待って「もう一度」を押してください' };
   }
@@ -194,7 +192,7 @@
     btn.textContent = label;
     results[kind] = { id: Date.now().toString(36) + Math.random().toString(36).slice(2), saved: !done.ok,
       groups: groups.map(function(g) { return g.members.map(function(m) { return m.name; }); }) };
-    document.getElementById('note-' + kind).textContent = done.note;
+    tellFailure(document.getElementById('note-' + kind), done.error, '', '「もう一度」を押すと、前と同じ組み合わせを避けられます', done.note);
     document.getElementById('decide-' + kind).hidden = !done.ok;
     document.getElementById('btn-decide-' + kind).textContent = '✅ この組み合わせで決定';
     show(groups);
@@ -215,7 +213,7 @@
     now.saved = !!(got && got.ok);
     btn.disabled = now.saved;
     btn.textContent = now.saved ? '記録しました' : '✅ この組み合わせで決定';
-    if (!now.saved) showError('記録できませんでした。もう一度「決定」を押してください。', 'btn-decide-' + kind);
+    if (!now.saved) showError('記録できませんでした。もう一度「決定」を押してください。', 'btn-decide-' + kind, { error: got && got.error, then: 'もう一度「決定」を押してください' });
   }
 
   // 同じ名前が2つあると、どちらのことか分からない。あれば、その名前を返す
