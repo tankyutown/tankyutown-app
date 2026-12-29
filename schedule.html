@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="images/favicon.png">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
 <script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { /* 端末の設定に合わせる */ }</script>
-<link rel="stylesheet" href="tools.css?v=2">
+<link rel="stylesheet" href="tools.css?v=3">
 <link rel="stylesheet" href="header.css?v=1">
 <style>
   .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-weight: 700; }
@@ -107,7 +107,7 @@
 
 <div class="toast" id="toast" role="status"></div>
 
-<script src="tools.js?v=2"></script>
+<script src="tools.js?v=3"></script>
 <script>
   // Discord の1つの投稿に付けられるリアクションは20種類まで。GAS（date_poll.gs の POLL_MAX_SLOTS）も同じ
   const MAX_SLOTS = 20;
@@ -193,7 +193,7 @@
 
   /* ==================== 答えを集める ==================== */
   const pollId = new URLSearchParams(location.search).get('id');
-  let poll = null, mine = [];
+  let poll = null, mine = [], made = false;   // made：答えを集めるページをつくり終えた（下書きは残さない）
   const pollUrl = () => location.origin + location.pathname + '?id=' + encodeURIComponent(pollId);
   function inviteText(title, url) {
     return '📅 **' + title + '** の日程を合わせます\n行ける日に ○△× を付けてください！\n' + url + '\n（先に、探究タウンアプリに入っておいてください）';
@@ -227,7 +227,7 @@
     $('btnCreate').disabled = true;
     $('btnCreate').textContent = 'つくっています…';
     const r = await askPoll({ action: 'create', title: $('title').value.trim(), slots: JSON.stringify(currentSlots()) });
-    if (r && r.id) { location.href = 'schedule.html?id=' + encodeURIComponent(r.id); return; }
+    if (r && r.id) { made = true; location.href = 'schedule.html?id=' + encodeURIComponent(r.id); return; }
     $('btnCreate').disabled = false;
     $('btnCreate').textContent = '📝 答えを集めるページをつくる';
     $('createNote').textContent = pollError(r);
@@ -302,6 +302,14 @@
     if (canAsk()) loadPoll();
   } else {
     $('maker').hidden = false;
+    // 過ぎた日は、もどさない
+    keepDraft('scheduleDraft', () => (!made && ($('title').value.trim() || dates.size) ? { title: $('title').value, dates: [...dates], removed: [...removed], times, react } : null), d => {
+      $('title').value = d.title;
+      d.dates.filter(day => day >= iso(new Date())).forEach(day => dates.add(day));
+      d.removed.forEach(s => removed.add(s));
+      times = d.times;
+      react = d.react;
+    });
     drawCalendar(); drawTimes(); update();
   }
 </script>

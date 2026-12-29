@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="images/favicon.png">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
 <script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { /* 端末の設定に合わせる */ }</script>
-<link rel="stylesheet" href="tools.css?v=2">
+<link rel="stylesheet" href="tools.css?v=3">
 <link rel="stylesheet" href="header.css?v=1">
 <style>
   .hints { display: flex; flex-direction: column; gap: 10px; }
@@ -52,12 +52,12 @@
 
 <div class="toast" id="toast" role="status"></div>
 
-<script src="tools.js?v=2"></script>
+<script src="tools.js?v=3"></script>
 <script>
   const CHOICES = 4, TAG_HINTS = 3, HOBBY_LENGTH = 60;
   let people = [], used = new Set(), quiz = null, shown = 0, asked = 0, hit = 0;
 
-  // GAS から届いた一覧 → クイズに出してよい人。「クイズ」が × の人は、正解にも選択肢にも出さない。同じ探究ネームが2人いれば、どちらも出さない
+  // GAS から届いた一覧 → クイズに出してよい人。「クイズ」が「しない」の人（GAS が × にして渡す）は、正解にも選択肢にも出さない。同じ探究ネームが2人いれば、どちらも出さない
   function quizPeople(rows) {
     const line = v => String(v == null ? '' : v).split(/\r?\n/)[0].trim();
     const list = rows.filter(r => !/^[×✕✖╳xXｘＸ]/.test(line(r['クイズ']))).map(r => ({
@@ -136,12 +136,12 @@
     $('btnNext').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
-  // 「クイズ」列の × をすぐ効かせるため、端末が覚えている一覧は使わず、毎回聞く
+  // 「クイズ」列の「しない」をすぐ効かせるため、端末が覚えている一覧は使わず、毎回聞く
   async function start() {
     $('message').textContent = 'メンバーを読み込んでいます…';
     let rows = null;
     try { rows = await ask({ page: 'members' }); } catch (e) { /* 下で知らせる */ }
-    if (!Array.isArray(rows)) { $('message').textContent = 'メンバーの一覧を読み込めませんでした。少し待って、このページを開き直してください'; return; }
+    if (!Array.isArray(rows)) { $('message').textContent = membersNote(rows && rows.error, '少し待って、このページを開き直してください'); return; }
     if (!rows.length || !('クイズ' in rows[0])) { $('message').textContent = 'クイズは、いま準備中です'; return; }   // 列が無いと、出たくない人が分からない
     $('message').textContent = '';
     people = quizPeople(rows);

@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="images/favicon.png">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
 <script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { /* 端末の設定に合わせる */ }</script>
-<link rel="stylesheet" href="tools.css?v=2">
+<link rel="stylesheet" href="tools.css?v=3">
 <link rel="stylesheet" href="header.css?v=1">
 <style>
   .people { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
@@ -52,7 +52,7 @@
 
 <div class="toast" id="toast" role="status"></div>
 
-<script src="tools.js?v=2"></script>
+<script src="tools.js?v=3"></script>
 <script>
   const MAX_PEOPLE = 8;
   let names = [], found = null;
@@ -113,7 +113,7 @@
     if (names.length < 2) return;
     if (!memberNames) {
       try { memberNames = await loadMemberNames(); }
-      catch (e) { if (now === names) $('message').textContent = 'メンバーの一覧を読み込めませんでした。少し待って、このページを開き直してください'; return; }
+      catch (e) { if (now === names) $('message').textContent = membersNote(e.message, '少し待って、このページを開き直してください'); return; }
       if (now !== names) return;   // 待っているあいだに、えらび直した
     }
     // 名前が一覧に無い人（手で入れた名前など）と、同じ名前が2人いる人は、タグが分からないので外す

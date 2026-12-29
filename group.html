@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="images/favicon.png">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
 <script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { /* 端末の設定に合わせる */ }</script>
-<link rel="stylesheet" href="tools.css?v=2">
+<link rel="stylesheet" href="tools.css?v=3">
 <link rel="stylesheet" href="header.css?v=1">
 </head>
 <body>
@@ -138,7 +138,7 @@
 
 <div class="toast" id="toast" role="status"></div>
 
-<script src="tools.js?v=2"></script>
+<script src="tools.js?v=3"></script>
 <script>
   /* ==================== 共通 ==================== */
 
@@ -473,6 +473,25 @@
   }
 
   document.querySelectorAll('.pick-btn').forEach(function(b) { b.hidden = !canAsk(); });
+  // 入れた名前などを、ほかのツールへ移っても残す（結果は残さない）
+  var draftIds = ['fasili', 'attr1', 'attr2', 'attr3', 'attr4', 'pair'];
+  keepDraft('groupDraft', function() {
+    if (!draftIds.some(function(k) { return getNames(k).length; })) return null;
+    var got = { mode: document.getElementById('mode-pair').hidden ? 'group' : 'pair', count: groupCount, names: {}, labels: {} };
+    draftIds.forEach(function(k) {
+      got.names[k] = $('input-' + k).value;
+      if ($('label-' + k)) got.labels[k] = $('label-' + k).value;
+    });
+    return got;
+  }, function(d) {
+    draftIds.forEach(function(k) {
+      $('input-' + k).value = d.names[k] || '';
+      if ($('label-' + k)) $('label-' + k).value = d.labels[k] || '';
+      updatePreview(k);
+    });
+    changeGroupCount(d.count - groupCount);
+    switchMode(d.mode);
+  });
   // 前の版（運営の合言葉が要った）で端末に残したものを消す
   try { localStorage.removeItem('groupToolPass'); } catch (e) { /* 使えないブラウザでは何もしない */ }
 </script>

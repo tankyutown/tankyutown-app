@@ -1646,7 +1646,8 @@ function canAskMember() {
 
 // 端末に残したログイン・合言葉・メンバーの情報を消す
 function forgetMember() {
-  [LOGIN_KEY, LOGIN_PENDING_KEY, PASS_STORAGE_KEY, MEMBER_CACHE_KEY, CAL_CACHE_KEY, NEWS_CACHE_KEY, MAP_CACHE_KEY, OOO_SELF_KEY].forEach(k => localStorage.removeItem(k));
+  [LOGIN_KEY, LOGIN_PENDING_KEY, PASS_STORAGE_KEY, MEMBER_CACHE_KEY, CAL_CACHE_KEY, NEWS_CACHE_KEY, MAP_CACHE_KEY, OOO_SELF_KEY, "pollName"].forEach(k => localStorage.removeItem(k));
+  sessionStorage.clear(); // ツールに入れた名前など（このタブの中だけの記憶）
 }
 function logout() {
   forgetMember();
@@ -1801,8 +1802,8 @@ async function fetchData() {
 // ※ 同じ印の一覧が、GAS（tankyutown/tankyutown の gas/member_directory.gs）と Discordのツール（tankyutown/tankyutown の member_room/member_room.py）にもある。変えるときは全部直す
 const INACTIVE_MARKS = "×✕✖╳△▲〇○◯●";
 function isInactive(value) {
-  const c = String(value || "").trim().charAt(0);
-  return c !== "" && INACTIVE_MARKS.includes(c);
+  const text = String(value || "").normalize("NFKC").trim();   // GAS（member_directory.gs）の isInactive と同じ
+  return text !== "" && (/^(退会|休会|x)/i.test(text) || INACTIVE_MARKS.includes(text.charAt(0)));
 }
 
 // 取得したJSON行データを画面用のデータ構造に変換して反映
@@ -2850,7 +2851,7 @@ function renderOneOnOneResult(out, m, r, selfNo, reasonText) {
   bridge.onclick = async () => {
     bridge.disabled = true;
     const b = await oooCall({ action: "bridge", target: m.memberNo, self: selfNo, reason: reasonText });
-    bridge.textContent = b && b.ok ? "✅ 運営に伝えました" : "伝えられませんでした";
+    bridge.textContent = b && b.ok ? "✅ 運営に伝えました" : b && b.error === "limit" ? "今日はもういっぱいです。明日またお願いします" : "伝えられませんでした";
   };
   btns.appendChild(bridge);
   out.appendChild(btns);

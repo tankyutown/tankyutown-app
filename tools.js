@@ -16,6 +16,18 @@ function makeButton(cls, text, onclick) {
 function remember(key, value) { try { sessionStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* 覚えられなくても使える */ } }
 function recall(key) { try { return JSON.parse(sessionStorage.getItem(key)); } catch (e) { return null; } }
 
+// 入力の途中で、ほかのページへ移っても残す。read：いまの入力（無ければ null）、write：入力をもどす
+function keepDraft(key, read, write) {
+  var draft = recall(key), dropped = false;
+  if (draft) {
+    try { write(draft); } catch (e) { /* 読めなければ、はじめから */ }
+    var note = make('p', 'note draft-note', '前の入力が残っています');
+    note.append(makeButton('pick-btn', '消してはじめから', function() { dropped = true; location.reload(); }));
+    document.querySelector('.subtitle').after(note);
+  }
+  window.addEventListener('pagehide', function() { remember(key, dropped ? null : read()); });
+}
+
 function showToast(msg) {
   var toast = document.getElementById('toast');
   toast.textContent = msg;
@@ -65,32 +77,48 @@ async function post(url, params) {
 async function ask(params) {
   var login = readLogin();
   if (!login) return post(APPS_SCRIPT_URL, Object.assign({ pass: kept('memberDirectoryPass') || '' }, params));
-  if (!(login.accessUntil > Date.now() / 1000 + 60)) {
-    var got = await post(LOGIN_API, { action: 'renew', session: login.session });
-    if (!got.access) return { error: got.error || 'login_expired' };
-    var now = readLogin();
-    if (!now || now.session !== login.session) return { error: 'login_expired' };   // 待っているあいだにログアウトした
-    login = Object.assign(now, { access: got.access, accessUntil: got.accessUntil });
-    localStorage.setItem('discordLogin', JSON.stringify(login));
+  // 証明が切れていると言われたら、1回だけ出し直して聞き直す
+  for (var renew = false; ; renew = true) {
+    if (renew || !(login.accessUntil > Date.now() / 1000 + 60)) login = await renewLogin(login);
+    if (login.error) return login;
+    var data = await post(APPS_SCRIPT_URL, Object.assign({ login: login.access }, params));
+    if (!data || data.error !== 'login_expired' || renew) return data;
   }
-  return post(APPS_SCRIPT_URL, Object.assign({ login: login.access }, params));
 }
+async function renewLogin(login) {
+  var got = await post(LOGIN_API, { action: 'renew', session: login.session });
+  if (!got.access) return { error: got.error || 'login_expired' };
+  var now = readLogin();
+  if (!now || now.session !== login.session) return { error: 'login_expired' };   // 待っているあいだにログアウトした
+  login = Object.assign(now, { access: got.access, accessUntil: got.accessUntil });
+  localStorage.setItem('discordLogin', JSON.stringify(login));
+  return login;
+}
+// 合言葉が変わった・ログインが切れたとき（待っても直らないので、入り直してもらう）
+function needsEntry(error) { return ['wrong_passphrase', 'login_expired', 'not_allowed'].includes(error); }
 
 /* ==================== メンバーからえらぶ ==================== */
 
 var memberNames = null;   // メンバー [{ name: 探究ネーム, yomi, tags: 探究タグ }]（読みの順）
 var picking = null;       // いま開いている「えらぶ」{ used, picked, box }
 
+// 退会した人などが残らないよう、ページを開くごとに聞く。つながらないときだけ、端末が覚えている一覧を使う
 async function loadMemberNames() {
   var rows = null;
-  try { rows = JSON.parse(kept('memberDirectoryCache')); } catch (e) { /* 壊れていれば聞き直す */ }
-  if (!Array.isArray(rows) || !rows.length) rows = await ask({ page: 'members' });
-  if (!Array.isArray(rows)) throw new Error('members');
+  try { rows = await ask({ page: 'members' }); } catch (e) { /* つながらない。下で、覚えている一覧を使う */ }
+  if (rows && needsEntry(rows.error)) throw new Error(rows.error);
+  if (!Array.isArray(rows)) { try { rows = JSON.parse(kept('memberDirectoryCache')); } catch (e) { /* 壊れている */ } }
+  if (!Array.isArray(rows) || !rows.length) throw new Error('members');
   var text = function(v) { return String(v == null ? '' : v).split(/\r?\n/)[0].trim(); };
   return rows.map(function(r) { return { name: text(r['探究ネーム']), yomi: text(r['読み仮名']),
     tags: String(r['探究タグ'] || '').split('・').map(function(x) { return x.trim(); }).filter(Boolean) }; })
     .filter(function(m) { return m.name; })
     .sort(function(a, b) { return (a.yomi || a.name).localeCompare(b.yomi || b.name, 'ja'); });
+}
+
+// 一覧を読み込めなかったときに出す文。otherwise：待てば直りそうなときの文
+function membersNote(error, otherwise) {
+  return 'メンバーの一覧を読み込めませんでした。' + (needsEntry(error) ? '探究タウンアプリを開いて入り直してから、もう一度ためしてください' : otherwise);
 }
 
 // えらぶ画面を開く。used：もう入れた人（出さない）。done：えらんだ名前を受け取る。max：えらべる人数（無ければ何人でも）
@@ -116,7 +144,7 @@ async function pickMembers(title, used, done, max) {
   box.showModal();
   if (memberNames) return;
   try { memberNames = await loadMemberNames(); if (box.isConnected) renderPicker(); }
-  catch (e) { list.textContent = 'メンバーの一覧を読み込めませんでした。名前を手で入れてください。'; }
+  catch (e) { list.textContent = membersNote(e.message, '少し待って、もう一度ためしてください'); }
 }
 
 function renderPicker() {

@@ -117,6 +117,21 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
       assert.deepStrictEqual([x.ok, x.got, x.saved], [false, 'AB,CD', pass], JSON.stringify(bad));   // 合言葉も消さない
       assert.ok(x.note);
     }
+    // 証明が切れていると言われたら、出し直して1回だけ聞き直す
+    const d = await run(login(soon + 3000), { error: 'login_expired' });
+    assert.deepStrictEqual([d.sent.map((x) => x[1].login || x[1].action), d.ok], [['old', 'renew', 'new'], false]);
+    // メンバー一覧：いつも聞き直す。つながらないときだけ、覚えている一覧。入り直しが要るときは、覚えている一覧も使わない
+    const load = async (answer, cache) => {
+      const src = tools.slice(tools.indexOf('function needsEntry('), tools.indexOf('/* ==================== メンバーからえらぶ')) + tools.match(/async function loadMemberNames\([\s\S]*?\n\}/)[0];
+      const f = new Function('ask', 'kept', src + '; return loadMemberNames;')(async () => { if (answer === 'down') throw new Error('x'); return answer; }, () => cache);
+      return f().then((r) => r.map((m) => m.name).join(), (e) => 'NG:' + e.message);
+    };
+    const old = JSON.stringify([{ '探究ネーム': 'たいかい' }]);
+    assert.strictEqual(await load([{ '探究ネーム': 'あお' }], old), 'あお');
+    assert.strictEqual(await load('down', old), 'たいかい');
+    assert.strictEqual(await load('down', null), 'NG:members');
+    assert.strictEqual(await load('down', '{こわれた'), 'NG:members');
+    assert.strictEqual(await load({ error: 'wrong_passphrase' }, old), 'NG:wrong_passphrase');
     console.log('group.html: asking OK');
   })().catch((e) => { console.error(e); process.exit(1); });
   console.log('group.html: OK');
@@ -251,6 +266,26 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   assert.deepStrictEqual([t.endAt, ...at(t, 50 * M)], [null, 1, 10]);   // 止めたまま次へ
   assert.deepStrictEqual([T.clockText(600000), T.clockText(59001), T.clockText(0)], ['10:00', '1:00', '0:00']);
   console.log('host.html: OK');
+}
+
+// 入力を残す：もどす・消してはじめから・空なら覚えない
+{
+  const tools = fs.readFileSync(__dirname + '/../tools.js', 'utf8');
+  const open = (kept, now) => {
+    const t = { kept, written: null, leave: null, button: null, reloads: 0 };
+    new Function('recall', 'remember', 'make', 'makeButton', 'document', 'window', 'location', tools.match(/function keepDraft\([\s\S]*?\n\}/)[0] + '; return keepDraft;')(
+      () => t.kept, (k, v) => { t.kept = v; }, () => ({ append() {} }), (c, x, f) => { t.button = f; }, { querySelector: () => ({ after() {} }) },
+      { addEventListener: (n, f) => { assert.strictEqual(n, 'pagehide'); t.leave = f; } }, { reload() { t.reloads++; } })('k', () => now, (d) => { t.written = d; });
+    return t;
+  };
+  let t = open(null, 'あ'); t.leave();
+  assert.deepStrictEqual([t.written, t.button, t.kept], [null, null, 'あ']);
+  t = open('あ', 'い'); assert.strictEqual(t.written, 'あ'); t.leave(); assert.strictEqual(t.kept, 'い');
+  t = open('あ', 'い'); t.button(); t.leave(); assert.deepStrictEqual([t.reloads, t.kept], [1, null]);
+  // 休会・退会 の見分け方（GAS の isInactive と同じ）
+  const inactive = new Function(html.match(/const INACTIVE_MARKS[\s\S]*?\n\}/)[0] + '; return isInactive;')();
+  assert.deepStrictEqual(['退会', '休会（2025/3）', '×', 'ｘ', '△', '〇', '', 'メモ'].map(inactive), [true, true, true, true, true, true, false, false]);
+  console.log('drafts / inactive: OK');
 }
 
 // 問いづくりカード・共通点さがし
@@ -395,7 +430,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
       };
       const api = new Function('document', 'localStorage', 'sessionStorage', 'fetch', 'location', 'LOGIN_API', 'LOGIN_REDIRECT_URI', 'PASS_STORAGE_KEY', 'MEMBER_CACHE_KEY', 'CAL_CACHE_KEY', 'NEWS_CACHE_KEY', 'MAP_CACHE_KEY', 'OOO_SELF_KEY',
         'const askGas = async (p) => (await fetch("gas", { body: new URLSearchParams(p) })).json();' + code + '; return { startLogin, finishLogin, askMember, lostAccess, logout };')(
-        document, localStorage, { setItem: (k, v) => { session[k] = v; } }, fetch,
+        document, localStorage, { setItem: (k, v) => { session[k] = v; }, clear: () => { Object.keys(session).forEach((k) => delete session[k]); } }, fetch,
         { assign: (u) => { log.went = u; }, reload: () => { log.reloads++; } }, 'login', 'https://r/', 'pass', 'cache', 'cal', 'news', 'map', 'self');
       return { ...api, store, session, sent, byId, log };
     };

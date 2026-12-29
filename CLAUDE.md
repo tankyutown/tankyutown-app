@@ -15,7 +15,7 @@ Discordのツールのリポジトリ（tankyutown/tankyutown）の `CLAUDE.md` 
 - `index.html` の「🤝 1on1に誘う」は、GAS（tankyutown/tankyutown の `gas/one_on_one.gs`）と `page=oneonone` でやり取りする。返ってきた文は `textContent` で出す。
 - `group.html` はメンバーも使うグループ分けツール。前と同じ組み合わせを避けるため、名前を GAS（`page=group`、tankyutown/tankyutown の `gas/town_tools.gs`）に送る。送り先は `connect-src` に書いた所だけ。**前の記録（だれとだれが組んだか）を画面に返さない・リセットの窓口を作らない**。使えないときは、くじ引きだけで動くようにしておく。名前は `textContent` で出す。
 - `host.html`（進行ツール）・`question.html`（問いづくり）・`common.html`（共通点さがし）は、入れた名前や文をどこにも送らない。`common.html` に出すのは探究ネームと探究タグだけ。
-- `quiz.html`（メンバークイズ）は、探究者DB の `クイズ` 列が `×` の人を出さない。**列が無いときに「準備中」にする確認を外さない**。ヒントは探究タグと趣味だけ。
+- `quiz.html`（メンバークイズ）は、探究者DB の `クイズ` 列が `しない`（`×`）の人を出さない。**列が無いときに「準備中」にする確認を外さない**。ヒントは探究タグと趣味だけ。
 - `schedule.html`（日程合わせ）は、文をつくるだけなら何も送らない。答えを集めるときだけ GAS（`page=datepoll`、`gas/date_poll.gs`）に送る。
 - ツールのページの共通の部品は `tools.js`・`tools.css`。変えたら、全部のツールのページを確かめ、`?v=` の番号を全ページそろえて増やす。
 - いちばん上の帯と右上のメニューは、どのページにも出す（`index.html` は直接、ほかは `header.js`・`header.css`）。ツールを足すときは両方に足す。新しいページにも `header.js` を読み込む。
