@@ -61,7 +61,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
 {
   const group = fs.readFileSync(__dirname + '/../group.html', 'utf8');
   const tools = fs.readFileSync(__dirname + '/../tools.js', 'utf8');   // ツールのページの共通の部品
-  const menu = ['id="refreshBtn"', 'id="themeToggle"', 'id="logoutBtn"', 'id="nearBtn"', 'id="groupLink" href="group.html"', 'id="hostLink" href="host.html"', 'id="questionLink" href="question.html"', 'id="commonLink" href="common.html"', 'id="scheduleLink" href="schedule.html"', 'id="quizLink" href="quiz.html"', 'id="staffLink"'].map((x) => html.indexOf(x));
+  const menu = ['id="refreshBtn"', 'id="themeToggle"', 'id="logoutBtn"', 'id="groupLink" href="group.html"', 'id="hostLink" href="host.html"', 'id="questionLink" href="question.html"', 'id="commonLink" href="common.html"', 'id="scheduleLink" href="schedule.html"', 'id="quizLink" href="quiz.html"', 'id="staffLink"'].map((x) => html.indexOf(x));
   assert.ok(menu.every((x, i) => x > (menu[i - 1] || 0)));   // 設定 → ツール → 運営用
   assert.ok(group.includes('connect-src https://script.google.com https://*.googleusercontent.com https://aplyuvydodtifivlmcio.supabase.co;'));
   for (const name of ['APPS_SCRIPT_URL', 'LOGIN_API']) {   // index.html と同じ相手に聞く
@@ -126,19 +126,18 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
 {
   const read = (f) => fs.readFileSync(__dirname + '/../' + f, 'utf8');
   const head = read('header.js');
-  const inApp = [...html.slice(html.indexOf('id="nearBtn"'), html.indexOf('</header>')).matchAll(/(?:href="([^"]+)")?><span aria-hidden="true">([^<]+)<\/span>([^<]+)</g)].map((m) => [m[2], m[3], m[1] || './?open=near']);
+  const inApp = [...html.slice(html.indexOf('id="groupLink"'), html.indexOf('</header>')).matchAll(/href="([^"]+)"><span aria-hidden="true">([^<]+)<\/span>([^<]+)</g)].map((m) => [m[2], m[3], m[1]]);
   const tools = new Function(head.match(/const TOOLS = \[[\s\S]*?\n  \];/)[0] + head.match(/const STAFF = [^\n]*/)[0] + 'return [...TOOLS, STAFF];')();
   assert.deepStrictEqual(tools, inApp);
-  for (const [, , href] of tools.slice(1)) {
+  for (const [, , href] of tools) {
     const page = read(href);
     assert.ok(page.includes('<link rel="stylesheet" href="header.css?v=1">') && page.includes('<body>\n<script src="header.js?v=1"></script>'), href);
     assert.ok(!page.includes('← 探究タウンアプリにもどる'), href);
   }
   assert.ok(!/innerHTML|\bpass|discordLogin/i.test(head));
-  // ?open=near：メンバーが届いてから、1回だけ開く
-  const code = html.match(/let nearWanted[\s\S]*?\n\}\n/)[0];
-  const open = (search) => { const log = [], members = []; const f = new Function('location', 'history', 'openNear', 'allMembers', code + 'return openNearIfWanted;')({ search, pathname: '/app/' }, { replaceState: (a, b, u) => log.push(u) }, () => log.push('open'), members); f(); members.push(1); f(); f(); return log; };
-  assert.deepStrictEqual([open('?open=near'), open(''), open('?open=x')], [['/app/', 'open'], [], []]);
+  // 「探究が近い人」はメニューではなく、メンバー一覧の上（トップ・イベントでは出ない .controls の中）に置く
+  const at = html.indexOf('id="nearBtn"');
+  assert.ok(at > html.indexOf('<div class="controls">') && at < html.indexOf('id="viewCard"') && !/近い人/.test(head));
   console.log('header.js: OK');
 }
 

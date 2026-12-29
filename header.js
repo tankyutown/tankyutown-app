@@ -2,7 +2,6 @@
 // 見た目は header.css。index.html には同じメニューが直接書いてある。ツールを足すときは、両方に足す（tests/page.test.js がそろっているか確かめる）
 (() => {
   const TOOLS = [
-    ['🌱', '探究が近い人', './?open=near'],
     ['🎲', 'グループ分け', 'group.html'],
     ['🎤', '進行ツール', 'host.html'],
     ['💡', '問いづくりカード', 'question.html'],

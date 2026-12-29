@@ -897,6 +897,14 @@ body.home-mode .home-view { display: grid; }
 .home-head { font: 700 17px/1.4 var(--font-main); }
 .home-date { margin: 2px 0 12px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
 .home-birthday { border-top: 4px solid var(--yellow); }
+/* 「タグで絞り込む」と横に並べる。絞り込みを開いたときは、下の段に送る */
+.filter-line { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.filter-line .tag-filter { flex: 1 1 0; min-width: 0; }
+.filter-line .tag-filter[open] { flex-basis: 100%; }
+.near-btn { flex-shrink: 0; min-height: 44px; padding: 0 16px; font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 22px; box-shadow: 0 4px 14px rgba(119,91,38,.06); cursor: pointer; }
+.near-btn:hover { border-color: var(--yellow); }
+.near-btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+@media (max-width: 350px) { .near-btn { padding: 0 10px; font-size: 12px; } .filter-line .tag-filter summary { padding-left: 12px; padding-right: 30px; font-size: 12px; } .filter-line .tag-filter summary::after { right: 14px; } }
 .near-dialog { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 26px; }
 .near-dialog::backdrop { background: rgb(0 0 0 / .45); }
 .near-inner { position: relative; padding: 18px 18px 20px; }
@@ -1184,7 +1192,6 @@ body.home-mode .home-view { display: grid; }
         <button type="button" class="menu-item" id="logoutBtn" onclick="logout()" hidden><span aria-hidden="true">🚪</span>ログアウト</button>
         <hr class="menu-sep">
         <!-- 並びは「設定 → ツール → 運営用」。便利ツールを足すときは、ここと header.js（ほかのページのメニュー）の両方に並べる -->
-        <button type="button" class="menu-item" id="nearBtn" onclick="toggleMenu(false);openNear()"><span aria-hidden="true">🌱</span>探究が近い人</button>
         <a class="menu-item" id="groupLink" href="group.html"><span aria-hidden="true">🎲</span>グループ分け</a>
         <a class="menu-item" id="hostLink" href="host.html"><span aria-hidden="true">🎤</span>進行ツール</a>
         <a class="menu-item" id="questionLink" href="question.html"><span aria-hidden="true">💡</span>問いづくりカード</a>
@@ -1234,6 +1241,7 @@ body.home-mode .home-view { display: grid; }
     </div>
   </div>
   <!-- タグの絞り込み。最初は閉じておき、押すと開く。閉じていても、選んでいるタグは見出しに出す -->
+  <div class="filter-line">
   <details class="tag-filter" id="tagFilter">
     <summary><span>タグで絞り込む</span><span class="tag-filter-now" id="tagFilterNow"></span></summary>
     <div class="tag-filter-body">
@@ -1252,6 +1260,8 @@ body.home-mode .home-view { display: grid; }
       </div>
     </div>
   </details>
+  <button type="button" class="near-btn" id="nearBtn" onclick="openNear()"><span aria-hidden="true">🌱 </span>探究が近い人</button>
+  </div>
   <div class="tag-result" id="tagResult" hidden>
     <span id="tagResultText" role="status"></span>
     <button type="button" onclick="clearTags(); applyFilters()">✕ 絞り込みを外す</button>
@@ -1824,7 +1834,6 @@ function processMemberRows(rows) {
   applyFilters();
   renderHomeBirthdays();
   setHeaderCount("members", allMembers.length + "名");
-  openNearIfWanted();
 }
  
 // ---- GoogleドライブURLを画像表示用に自動変換 ----
@@ -3214,7 +3223,7 @@ function renderHomeBirthdays() {
   }));
   foldNews(); // 枠が出た分、ニュースに使える高さが減る
 }
-// ---- 探究が近い人のおすすめ（右上のメニュー） ----
+// ---- 探究が近い人のおすすめ（メンバー一覧の、タグの絞り込みの横） ----
 // me に近い順に { m, same: 共通の探究タグ, mine: 自分のタグのうち相手の紹介文にあるもの, theirs: 相手のタグのうち自分の紹介文にあるもの }
 // 持っている人が少ないタグほど、重く数える。世代・地域・MBTI は使わない。手がかりが1つも無い人は出さない
 function findNearMembers(me, members) {
@@ -3235,14 +3244,6 @@ function findNearMembers(me, members) {
 }
 const NEAR_COUNT = 3;
 let nearFrom = 0;
-// ツールのページのメニューから来たとき（?open=near）は、メンバーが届いたら開く
-let nearWanted = new URLSearchParams(location.search).get("open") === "near";
-function openNearIfWanted() {
-  if (!nearWanted || !allMembers.length) return;
-  nearWanted = false;
-  history.replaceState(history.state, "", location.pathname);   // 読み込み直したときに、また開かないように
-  openNear();
-}
 function openNear() {
   const sel = document.getElementById("nearSelf"), saved = localStorage.getItem(OOO_SELF_KEY) || "";   // 1on1のお誘いと同じ「自分」を使う
   sel.replaceChildren(oooEl("option", { value: "" }, "えらんでください"), ...allMembers.filter(m => m.memberNo && m.tanq)
