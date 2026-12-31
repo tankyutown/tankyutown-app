@@ -712,14 +712,17 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     const cut = (a, b) => html.slice(html.indexOf(a), html.indexOf(b));
     const code = cut('const CAL_STYLES = ', '// 最初の画面：トップ') + cut('function startTime(', '// 「‹ ›」：月は前後の月の頭へ') + cut('// 営業日の時間（その月で', 'function renderCalendar(')
       + cut('// 画像に入れる予定と見出し', 'function drawPoster(');
-    const make = (calView, calTop = '2026-11-30', lead = false) => new Function('calEvents', 'calView', 'calTop', 'calWeek', 'todayJst', code.replace('let calLead = false;', '') + `; var calLead = ${lead}, calSunday = false` + '; return { posterData, posterWrap, posterHeights };')([
+    const make = (calView, calTop = '2026-11-30', lead = false) => new Function('calEvents', 'calView', 'calTop', 'calWeek', 'todayJst', code.replace('let calLead = false;', '') + `; var calLead = ${lead}, calSunday = false` + '; return { posterData, posterWrap, posterHeights, placeIcon, calLabel };')([
       { when: '2026-12-28T13:00', end: '2026-12-28T18:00', title: '営業日', style: '営業日' },
       { when: '2026-12-28T21:00', title: '限定', style: 'コミュニティ限定' }, { when: '2026-12-29', title: '不明', style: 'しらない' },
       { when: '2027-01-03T20:00', title: '公開', style: 'オンライン' }], calView, calTop, '2026-12-28', () => '2026-12-28');
     const w = make('week'), titles = d => d.events.map(ev => ev.title);
     assert.deepStrictEqual([w.posterData(true).title, w.posterData(true).days.length, titles(w.posterData(true))], ['12/28〜1/3', 7, ['営業日', '限定', '不明', '公開']]);
-    // 「コミュニティ限定の予定も入れる」を外したら、コミュニティ限定（色が決まっていないものも）は入れない
+    // 「メンバー限定の予定も入れる」を外したら、メンバー限定（色が決まっていないものも）は入れない
     assert.deepStrictEqual(titles(w.posterData(false)), ['営業日', '公開']);
+    // 色は「だれが来てよいか」の2つ、オンライン・オフラインは開催場所からの絵。両方あればオフライン、分からなければ付けない
+    assert.deepStrictEqual(['コミュニティ限定', 'しらない', 'オンライン', 'リアル', '営業日'].map(w.calLabel), ['メンバー限定', 'メンバー限定', '外部の人もOK', '外部の人もOK', '営業日']);
+    assert.deepStrictEqual([['Discord'], ['Zoom'], ['YouTubeLIVE'], ['Discord・探究横丁'], ['', '🍺｜探究酒場'], ['その他'], ['']].map(([place, category = '']) => w.placeIcon({ place, category })), ['💻', '💻', '💻', '🏠', '🏠', '', '']);
     const m = make('month').posterData(true);
     // 月の画像は、その月の日だけ（前後の月は空のマス）
     assert.deepStrictEqual([m.title, m.year, m.days.length, m.days[0].day, m.hours, titles(m).includes('公開')], ['12月', '2026', 31, '2026-12-01', '13:00〜18:00', false]);
@@ -737,6 +740,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     assert.deepStrictEqual(wrap('交流会！', 3, 3).lines, ['交流', '会！']);
     assert.deepStrictEqual(wrap('【交流会!】', 5, 3).lines, ['【交流', '会!】']); // 「!】」だけの行を作らない
     assert.deepStrictEqual(wrap('【ゆるカフェ!】', 7, 3).lines, ['【ゆる', 'カフェ!】']); // 言葉の途中では切らない
+    assert.ok(wrap('💻はじめまして会', 7, 3).lines[0].length > 2); // 絵だけの行を作らない
     assert.ok(wrap('講演「好き」', 3, 9).lines.every(l => !/「$/.test(l) && !/^」/.test(l)));
     assert.deepStrictEqual(wrap('ABCDEFGHIJ', 3, 2), { lines: ['ABC', 'DE…'], cut: true });
     assert.deepStrictEqual(w.posterHeights([10, 10, 50], 90), [20, 20, 50]);
