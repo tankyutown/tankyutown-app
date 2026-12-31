@@ -1338,7 +1338,7 @@ body.home-mode .home-view { display: grid; }
       <button class="tab-btn" type="button" data-shape="wide">横長 16:9</button>
     </div>
     <label class="cal-img-check"><input type="checkbox" id="calImgCommunity" checked>コミュニティ限定の予定も入れる</label>
-    <label class="cal-img-check" id="calImgDetailRow"><input type="checkbox" id="calImgDetail">時間と場所も入れる（文字は小さくなります）</label>
+    <label class="cal-img-check" id="calImgPlaceRow"><input type="checkbox" id="calImgPlace">場所も入れる（文字は小さくなります）</label>
     <div class="cal-img-preview"><img id="calImgPreview" alt="" hidden></div>
     <div class="cal-img-btns">
       <button type="button" class="main" id="calImgCopy">📋 コピー</button>
@@ -3973,7 +3973,7 @@ function drawPoster(shape, data, icon) {
   const bg = c.createLinearGradient(0, 0, W, H);
   bg.addColorStop(0, "#FFE05A"); bg.addColorStop(0.5, "#FFC44F"); bg.addColorStop(1, "#FF934F");
   c.fillStyle = bg; c.fillRect(0, 0, W, H);
-  const F = 28, topY = tall ? 48 : 28, noteH = wide ? 60 : tall ? 50 : 48, headH = wide ? 126 : tall ? 188 : 152;
+  const F = 28, topY = tall ? 48 : 28, noteH = wide ? 60 : tall ? 50 : 48, headH = wide ? 126 : tall ? 168 : 130;
   const frame = { x: F, y: topY, w: W - F * 2, h: H - topY - noteH };
   box(frame.x, frame.y, frame.w, frame.h, 6, "#FFFFFF");
   let noteSize = wide ? 30 : 25;
@@ -3994,10 +3994,10 @@ function drawPoster(shape, data, icon) {
     write(text, x + kw[col] / 2, y + kh / 2 + ks * 0.36, ks, color || INK, "center");
   });
 
-  // 左上：ロゴ・大きな月・季節の絵と年。その下に「探究タウン」
+  // 左上：ロゴ・大きな月・季節の絵と年
   const r = tall ? 54 : wide ? 44 : 46, cy = ky + kh + (kgap - 2) / 2, lx = frame.x + 18 + r, tx = lx + r + 8;
   if (icon) { c.save(); c.beginPath(); c.arc(lx, cy, r, 0, 7); c.clip(); c.drawImage(icon, lx - r, cy - r, r * 2, r * 2); c.restore(); }
-  const label = "探究タウン イベントカレンダー", ys = tall ? 23 : 21, title = oneMonth ? data.title.slice(0, -1) : data.title;
+  const ys = tall ? 23 : 21, title = oneMonth ? data.title.slice(0, -1) : data.title;
   const yearW = widthOf(data.year, ys) + 9, side = oneMonth ? Math.max(yearW, r * 1.6) : yearW, room = keyLeft - tx - side - 22;
   let big = tall ? 122 : 104;
   while (widthOf(title, big, 900) > room) big -= 1;
@@ -4005,8 +4005,6 @@ function drawPoster(shape, data, icon) {
   write(title, tx, base, big, INK, "left", 900);
   [...data.year].forEach((n, i) => write(n, sideX + (i - 1.5) * (yearW / 4), oneMonth ? cy + r * 1.04 : base, ys, SUB, "center")); // 年は少し間をあけて書く
   if (oneMonth) write(POSTER_SEASON[title - 1], sideX, cy + r * 0.3, r * 1.2, INK, "center");
-  if (wide) write(label, sideX + side / 2 + 28, base, 28, SUB);
-  else write(label, lx - r + 2, cy + r + (tall ? 38 : 30), tall ? 23 : 20, SUB);
 
   // 白い枠の中の、カレンダーの部分
   const card = { x: frame.x, y: frame.y + headH, w: frame.w, h: frame.h - headH };
@@ -4019,7 +4017,7 @@ function drawPoster(shape, data, icon) {
     const time = startTime(ev), place = firstPlace(ev) ? "@" + firstPlace(ev).replace(/LIVE$/, "") : "";
     const name = `【${ev.title}】`;
     let ts = size, title;
-    if (!way.inline && !agenda) { // マス目：少し小さくして1行（空白があれば、そこで分けて2行）に収まるなら、そうする
+    if (!agenda) { // マス目：少し小さくして1行（空白があれば、そこで分けて2行）に収まるなら、そうする
       const net = (t, s) => widthOf(t, s) - (t[0] === "【" ? s * 0.45 : 0) - (t.endsWith("】") ? s * 0.4 : 0); // かっこの外側の空きは、はみ出してよい
       const shrink = (texts, min) => { // texts がどれも幅に収まる大きさ。min まで小さくしても入らなければ 0
         for (let s = size; s >= min; s -= 0.5) if (texts.every(t => net(t, s) <= w)) return s;
@@ -4027,17 +4025,17 @@ function drawPoster(shape, data, icon) {
       };
       const min = Math.max(14, size * (way.only ? 0.85 : 0.72)), at = ev.title.search(/\s/);
       const tries = [[name], ...(at > 0 && way.lines > 1 ? [[name.slice(0, at + 1), name.slice(at + 1).trim()]] : [])];
-      const lines = tries.find(t => shrink(t, min));
+      const lines = way.inline ? null : tries.find(t => shrink(t, min)), text = (way.inline ? time : "") + name;
       if (lines) { ts = shrink(lines, min); title = { lines, cut: false }; }
       else { // 折り返すときも、長い英語の名前が途中で切れない大きさにする
-        ts = shrink(posterTokens(name), Math.min(size, 14)) || size;
-        title = posterWrap(name, w, t => net(t, ts), way.lines);
+        ts = shrink(posterTokens(text), Math.min(size, 14)) || size;
+        title = posterWrap(text, w, t => net(t, ts), way.lines);
       }
     }
     title = title || posterWrap((way.inline ? time : "") + name, w, t => widthOf(t, size), way.lines);
     let subs = [], ss = size * (agenda ? 0.84 : 0.96);
-    if (!way.inline && !way.only) {
-      const one = (time ? time + "~" : "") + place;
+    if (!way.inline) {
+      const one = (time ? time + "~" : "") + (way.only ? "" : place);
       while (widthOf(one, ss) > w + 4 && ss > size * 0.7) ss -= 0.5;
       subs = (widthOf(one, ss) <= w + 4 ? [one] : [time ? time + "~" : "", posterWrap(place, w, t => widthOf(t, ss), 1).lines[0]]).filter(Boolean);
     }
@@ -4056,7 +4054,7 @@ function drawPoster(shape, data, icon) {
       let ty = y;
       it.title.lines.forEach((text, n) => {
         write(text, text[0] === "【" ? x - it.ts * 0.45 : x, ty + it.ts * 0.95, it.ts, color); // 「【」の左の空きを詰めて、下の行とそろえる
-        if (!n && way.inline && it.time) write(it.time, x, ty + size * 0.95, size, INK);
+        if (!n && way.inline && it.time) write(it.time, x, ty + it.ts * 0.95, it.ts, INK);
         // 1日1段の画像で、右に余りがあれば場所も書く
         if (agenda && way.inline && it.title.lines.length === 1 && widthOf(text, size) + widthOf(it.place, it.ss) + size * 2 < w) write(it.place, x + w, ty + size * 0.95, it.ss, INK, "right");
         ty += it.ts * 1.2;
@@ -4156,9 +4154,9 @@ function drawPoster(shape, data, icon) {
     const topH = Math.max(0, ...bubbles[0].map(b => b.h + 8 - (dowH / 2 + 4 - dr))); // 1段目の吹き出しは、曜日の丸との間に置く
     const plan = choose(data.week ? [
       { max: 32, min: 22, lines: 5, whole: true }, { max: 26, min: 18, lines: 3 }, { max: 22, min: 17, lines: 2, inline: true },
-    ] : data.titleOnly ? [ // 題名だけ。文字は大きめにして、長い題名は途中で切らずに折り返す
+    ] : data.noPlace ? [ // 題名と時間だけ。文字は大きめにして、長い題名は途中で切らずに折り返す
       { max: wide ? 30 : 22, min: wide ? 24 : 20, lines: 6, whole: true, only: true }, { max: wide ? 23 : 19, min: 17, lines: 6, whole: true, only: true, tight: true },
-      { max: 20, min: 17, lines: 3, only: true, tight: true }, { max: 18, min: 16, lines: 2, only: true, tight: true },
+      { max: wide ? 24 : 19, min: 17, lines: 6, whole: true, inline: true, tight: true }, { max: 19, min: 16, lines: 3, inline: true, tight: true }, { max: 17, min: 15, lines: 2, inline: true, tight: true }, // 予定が多い月は「20:00【題名】」と続けて書く
     ] : [
       { max: wide ? 27 : 20, min: 17, lines: 5, whole: true }, { max: 18, min: 15, lines: 5, whole: true, tight: true }, { max: 19, min: 16, lines: 2 }, { max: 18, min: 15, lines: 2, inline: true },
     ], (size, way) => {
@@ -4211,7 +4209,7 @@ function loadPosterFont() {
 }
 function openCalImage() {
   document.getElementById("calImgTitle").textContent = calView === "week" ? "1週間のカレンダーを画像にする" : "1か月のカレンダーを画像にする";
-  document.getElementById("calImgDetailRow").hidden = calView === "week"; // 週の画像は場所に余裕があるので、いつも時間と場所を入れる
+  document.getElementById("calImgPlaceRow").hidden = calView === "week"; // 週の画像は余裕があるので、いつも場所を入れる
   document.getElementById("calImgPopup").scrollTop = 0;
   try { history.pushState({ calImage: true }, ""); } catch (e) { /* 使えないブラウザでは何もしない */ }
   document.getElementById("calImgOverlay").classList.add("show");
@@ -4236,7 +4234,7 @@ async function makeCalImage() {
   msg.textContent = "画像を作っています…";
   try {
     const data = posterData(document.getElementById("calImgCommunity").checked);
-    data.titleOnly = !data.week && !document.getElementById("calImgDetail").checked;
+    data.noPlace = !data.week && !document.getElementById("calImgPlace").checked;
     const icon = new Image();
     icon.src = "images/qtan-icon.png";
     // 画像の中だけに出る文字も、丸い文字で描けるように先に読み込む（読めなければ端末の文字で描く）
@@ -4265,7 +4263,7 @@ document.getElementById("calImgShapes").onclick = e => {
   if (shape && shape !== posterShape) { posterShape = shape; makeCalImage(); }
 };
 document.getElementById("calImgCommunity").onchange = makeCalImage;
-document.getElementById("calImgDetail").onchange = makeCalImage;
+document.getElementById("calImgPlace").onchange = makeCalImage;
 document.getElementById("calImgCopy").onclick = async () => {
   const msg = document.getElementById("calImgMsg");
   if (!posterBlob) return;
