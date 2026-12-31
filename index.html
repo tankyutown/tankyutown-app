@@ -1017,6 +1017,8 @@ body.home-mode .home-view { display: grid; }
 .cal-legend { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 8px; }
 .cal-key { font-size: 12px; font-weight: 700; padding: 3px 12px; border-radius: 999px; }
 .cal-key.cal-open { background: var(--yellow); color: var(--on-yellow); }
+.cal-icon { display: inline-block; width: 1.1em; height: 1.1em; margin-right: .2em; vertical-align: -.16em; fill: currentColor; } /* オンライン・オフラインの絵 */
+.cal-key-plain .cal-icon:not(:first-child) { margin-left: .5em; }
 .cal-key-plain { padding-inline: 4px; color: var(--text); }
 .cal-key-line { border: 2px solid var(--c); color: var(--c); background: var(--surface); }
 /* 月のマス目と週の一覧は、枠の中で縦にスクロールする（高さは fitCalBox が決める）。端まで来たら、ページのほうが動く */
@@ -1129,7 +1131,7 @@ body.home-mode .home-view { display: grid; }
   .cal-key { font-size: clamp(7.5px, 2.55vw, 11px); padding: 2px 5px; white-space: nowrap; }
   .cal-key-line { border-width: 1.5px; }
   .cal-key-plain { padding-inline: 0; }
-  .cal-key-long { display: none; } /* 「💻オン 🏠オフ」に縮める */
+  .cal-key-long { display: none; } /* 「オン・オフ」に縮める */
   .cal-range { font-size: 26px; }
   .ev-bar { gap: 4px; margin-bottom: 8px; }
   .ev-bar .tab-btn { font-size: 12px; padding: 0 9px; }
@@ -3169,7 +3171,7 @@ function openEvent(ev, icon) {
   if (ev.style) { // カレンダーから開いたとき：色分けとカテゴリ
     const badges = evEl("div", "cal-badges");
     badges.append(evEl("span", "cal-badge " + calStyleClass(ev.style), calLabel(ev.style)));
-    if (placeKind(ev) && !isShopDay(ev)) badges.append(evEl("span", "cal-badge cal-badge-plain", placeIcon(ev) + placeKind(ev)));
+    if (placeKind(ev) && !isShopDay(ev)) badges.append(placeTitle("cal-badge cal-badge-plain", { ...ev, title: placeKind(ev) }));
     if (ev.category) badges.append(evEl("span", "cal-badge cal-badge-plain", ev.category));
     if (ev.kind) badges.append(evEl("span", "cal-badge cal-badge-plain", ev.kind));
     parts.splice(1, 0, badges);
@@ -3465,7 +3467,7 @@ function newsInline(text) {
 // カレンダー：月ごとのマス目か、1週間の一覧に、Notion の予定を並べる（探究横丁の営業日・休業日も）
 // データは GAS（tankyutown/tankyutown の gas/member_directory.gs の page=calendar）から受け取る。すぐ出せるように端末にも覚えておく
 // 色分け（style）：コミュニティ限定＝メンバー限定。オンライン・リアル＝外部の人もOK（Notion の「内外」で決まる）。ほかに営業日・休業日
-// オンライン／オフラインは、色ではなく、開催場所から決めた絵（💻🏠）で見せる
+// オンライン／オフラインは、色ではなく、開催場所から決めた絵（パソコン・家）で見せる
 // ============================================================
 let evMode = "calendar"; // calendar（カレンダー）か kinds（種類から見る）。開いたときは、いつもカレンダー
 let calEvents = null;   // 受け取った予定。まだなら null
@@ -3488,9 +3490,31 @@ function placeKind(ev) {
   if (/横丁|酒場|オフ会/.test(ev.category) || places.some(p => !/discord|zoom|youtube|instagram|stand\.fm|meet|teams|オンライン|配信/i.test(p))) return "オフライン";
   return places.length ? "オンライン" : "";
 }
-const PLACE_ICON = { "オンライン": "💻", "オフライン": "🏠", "": "" };
-const PLACE_KEY = "💻オンライン 🏠オフライン"; // 色の見本の横に書く、絵の説明
-function placeIcon(ev) { return PLACE_ICON[placeKind(ev)]; }
+// 絵の形（256×256）。運営からもらった画像と同じ形。小さくてもくっきり出て、文字と同じ色になるよう、線のデータで持つ
+const PLACE_PATH = {
+  "オンライン": "M37 36H219Q232 36 232 49V168L254 199Q256 202 256 205V211Q256 220 247 220H9Q0 220 0 211V205Q0 202 2 199L23 168V49Q23 36 37 36ZM39 51V152H218V51ZM104 197V210H152V197Z",
+  "オフライン": "M128 15L256 143L236 163L128 56L20 163L0 143ZM128 80L213 165V240H172V181H137V240H43V165Z",
+};
+// 画像の文の中では、絵を1文字として扱う（ふつうの文では使わない文字。題名の中の絵文字とまちがえない）
+const PLACE_CHAR = { "オンライン": "\uE001", "オフライン": "\uE002", "": "" };
+function placeIcon(ev) { return PLACE_CHAR[placeKind(ev)]; }
+function placeSvg(kind) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  svg.setAttribute("class", "cal-icon");
+  svg.setAttribute("viewBox", "0 0 256 256");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", kind);
+  path.setAttribute("d", PLACE_PATH[kind]);
+  path.setAttribute("fill-rule", "evenodd");
+  svg.append(path);
+  return svg;
+}
+// 絵を前に付けた題名
+function placeTitle(cls, ev) {
+  const el = evEl("span", cls, ev.title);
+  if (placeKind(ev)) el.prepend(placeSvg(placeKind(ev)));
+  return el;
+}
 // 最初の画面：トップ。アプリを開いたとき・合言葉を入れたとき・左上のロゴを押したときに出す。「イベント」は、今月のカレンダーから始まるようにしておく
 function goHome() {
   homeDay = todayJst();
@@ -3704,7 +3728,7 @@ function renderCalendar() {
   legend.append(evEl("span", "cal-key cal-open", "営業日" + (hours ? "｜" + hours : "")));
   ["cal-community", "cal-guest"].forEach(cls => legend.append(evEl("span", "cal-key cal-key-line " + cls, CAL_LABEL[cls])));
   const places = evEl("span", "cal-key cal-key-plain");
-  PLACE_KEY.split("ライン").forEach((text, i) => places.append(...(i ? [evEl("span", "cal-key-long", "ライン")] : []), text));
+  ["オンライン", "オフライン"].forEach(kind => places.append(placeSvg(kind), kind.slice(0, 2), evEl("span", "cal-key-long", kind.slice(2))));
   legend.append(places);
   head.append(title, nav, legend);
 
@@ -3853,7 +3877,7 @@ function monthGrid(byDay) {
       const chip = evEl("button", "cal-ev " + calStyleClass(ev.style));
       chip.type = "button";
       chip.title = [ev.title, calLabel(ev.style), placeKind(ev)].filter(Boolean).join("・");
-      chip.append(evEl("span", "cal-ev-title", placeIcon(ev) + ev.title));
+      chip.append(placeTitle("cal-ev-title", ev));
       const sub = [startTime(ev) ? startTime(ev) + "〜" : "", firstPlace(ev) ? "@" + firstPlace(ev) : ""].join("");
       if (sub) chip.append(evEl("span", "cal-ev-sub", sub));
       chip.onclick = e => { e.stopPropagation(); openCalEvent(ev); };
@@ -3897,7 +3921,7 @@ function dayItems(list) {
     row.type = "button";
     row.onclick = () => openCalEvent(ev);
     const time = startTime(ev) ? startTime(ev) + (endTime(ev) ? "〜" + endTime(ev) : "〜") : "終日";
-    row.append(evEl("span", "cal-day-time", time), evEl("span", "cal-day-title", placeIcon(ev) + ev.title),
+    row.append(evEl("span", "cal-day-time", time), placeTitle("cal-day-title", ev),
       evEl("span", "cal-day-place", [ev.place, calLabel(ev.style)].filter(Boolean).join("　")));
     return row;
   });
@@ -3930,14 +3954,14 @@ function posterData(community) {
     hours: openHours(events.filter(ev => ev.style === "営業日")), events,
     days: days.map(day => ({ day, dow: dowOf(day), list: events.filter(ev => ev.when.startsWith(day)) })) };
 }
-// 折り返してよい所で分ける。言葉の途中（「カフ／ェ」「はじめまし／て」）では切らず、「！」や「】」は前の言葉に、「【」と、題名の前の絵（💻🏠）は後ろの言葉に付ける
+// 折り返してよい所で分ける。言葉の途中（「カフ／ェ」「はじめまし／て」）では切らず、「！」や「】」は前の言葉に、「【」と、題名の前の絵（PLACE_CHAR）は後ろの言葉に付ける
 const posterWords = Intl.Segmenter ? new Intl.Segmenter("ja", { granularity: "word" }) : null;
 function posterTokens(text) {
   const parts = text.match(/[A-Za-z0-9'&.:/_-]+|\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}\p{Emoji_Modifier}]*|[ぁ-んァ-ヶー々〇\p{Script=Han}]+|./gu) || [];
   const tokens = [];
   parts.flatMap(p => (posterWords && /^[ぁ-んァ-ヶー々〇\p{Script=Han}]/u.test(p) ? [...posterWords.segment(p)].map(s => s.segment) : /^[ぁ-んァ-ヶー々〇\p{Script=Han}]/u.test(p) ? [...p] : [p])).forEach(t => {
     const last = tokens[tokens.length - 1];
-    if (last && last !== " " && (/^[、。，．！？!?）」』】〉》〜ー…・)\]]/.test(t) || /[「『【（〈《(\[]$|^(💻|🏠)$/u.test(last))) tokens[tokens.length - 1] += t;
+    if (last && last !== " " && (/^[、。，．！？!?）」』】〉》〜ー…・)\]]/.test(t) || /[「『【（〈《(\[]$|^[\uE001\uE002]$/.test(last))) tokens[tokens.length - 1] += t;
     else tokens.push(t);
   });
   return tokens;
@@ -3982,8 +4006,22 @@ function drawPoster(shape, data, icon) {
   const c = canvas.getContext("2d");
   const INK = "#545454", SUB = "#757575", LINE = "#CDCDCD", YELLOW = "#FFC918", BLUE = "#2C67A6", RED = "#EA3B1E", GRAY = "#C9C9CB";
   const font = (size, weight = 800) => { c.font = `${weight} ${size}px ${POSTER_FONT}`; };
-  const widthOf = (text, size, weight) => { font(size, weight); return c.measureText(text).width; };
-  const write = (text, x, y, size, color, align = "left", weight = 800) => { font(size, weight); c.fillStyle = color; c.textAlign = align; c.fillText(text, x, y); };
+  // 絵（PLACE_CHAR）は1文字として、文字と同じ色で描く。幅は、右のすき間も入れて文字の1.2倍
+  const ICONS = /([\uE001\uE002])/, iconW = 1.2;
+  const widthOf = (text, size, weight) => { font(size, weight); return String(text).split(ICONS).reduce((w, t) => w + (ICONS.test(t) ? size * iconW : c.measureText(t).width), 0); };
+  const write = (text, x, y, size, color, align = "left", weight = 800) => {
+    font(size, weight); c.fillStyle = color;
+    if (!ICONS.test(text)) { c.textAlign = align; c.fillText(text, x, y); return; }
+    c.textAlign = "left";
+    x -= widthOf(text, size, weight) * (align === "center" ? 0.5 : align === "right" ? 1 : 0);
+    text.split(ICONS).forEach(t => {
+      if (!ICONS.test(t)) { c.fillText(t, x, y); x += c.measureText(t).width; return; }
+      c.save(); c.translate(x, y - size * 0.89); c.scale(size / 256, size / 256);
+      c.fill(new Path2D(PLACE_PATH[t === PLACE_CHAR["オンライン"] ? "オンライン" : "オフライン"]), "evenodd");
+      c.restore();
+      x += size * iconW;
+    });
+  };
   const box = (x, y, w, h, r, color) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = color; c.fill(); };
 
   // 横丁のSNSで使っている月間カレンダーの画像に合わせる。縦長（1080×1350）は元の画像とほぼ同じ配置、正方形・横長は縦をつめる
@@ -3999,7 +4037,7 @@ function drawPoster(shape, data, icon) {
 
   // 右上：営業時間と、色の見本。2段×2列
   const oneMonth = data.title.endsWith("月");
-  const keys = [["営業日｜" + (data.hours || POSTER_HOURS).replace("〜", "~"), YELLOW, 0, 0], [PLACE_KEY, "", 0, 1], [CAL_LABEL["cal-guest"], POSTER_COLOR["cal-guest"], 1, data.community ? 1 : 0]];
+  const keys = [["営業日｜" + (data.hours || POSTER_HOURS).replace("〜", "~"), YELLOW, 0, 0], [`${PLACE_CHAR["オンライン"]}オンライン ${PLACE_CHAR["オフライン"]}オフライン`, "", 0, 1], [CAL_LABEL["cal-guest"], POSTER_COLOR["cal-guest"], 1, data.community ? 1 : 0]];
   if (data.community) keys.push([CAL_LABEL["cal-community"], POSTER_COLOR["cal-community"], 1, 0]);
   const kh = tall ? 47 : 42, ks = !oneMonth ? 21 : tall ? 25 : 23, kgap = 13, ky = frame.y + (tall ? 34 : wide ? 16 : 18);
   const kw = [0, 1].map(col => Math.max(...keys.filter(k => k[2] === col).map(k => widthOf(k[0], ks) + (!k[1] ? 0 : oneMonth ? 44 : 34))));
