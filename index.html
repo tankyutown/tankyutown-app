@@ -3597,7 +3597,7 @@ function shiftDay(day, n) {
 function weekDays(first) { return [0, 1, 2, 3, 4, 5, 6].map(i => shiftDay(first, i)); }
 function dowOf(day) { return (new Date(day + "T00:00:00Z").getUTCDay() + 6) % 7; } // 曜日。月曜が0、日曜が6
 function isShopDay(ev) { return ev.style === "営業日" || ev.style === "休業日"; } // 探究横丁の営業日・休業日（イベントではない）
-function shopWord(ev) { return /営業日|休業日|^無題$/.test(ev.title) ? "" : ev.title; } // 営業日のひとこと（「おもちゃDAY!! 13:00~15:00」など。Notion の「DAYイベント」か、シート「営業日」で書く）
+function shopWord(ev) { return /営業日|休業日|^無題$/.test(ev.title) ? "" : ev.title; } // 営業日のひとこと（「おもちゃDAY!! 13:00~15:00」など。Notion の「DAYイベント」の題名と時間）
 function calCol(day) { return calSunday ? (dowOf(day) + 1) % 7 : dowOf(day); } // 月間表示で、左から何番目か（0〜6）
 function weekTop(day) { return shiftDay(day, -calCol(day)); } // その日の週の、左端の日
 function monthTop(day) { return weekTop(day.slice(0, 7) + "-01"); } // その日の月の1日がある週の、左端の日
