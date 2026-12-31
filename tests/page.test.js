@@ -728,10 +728,14 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     assert.deepStrictEqual([first(false), first(true)], ['2027-01-01', '2027-01-01']);
     const mid = make('month', '2026-12-14').posterData(true);
     assert.deepStrictEqual([mid.title, mid.days.length], ['12/14〜1/17', 35]);
+    // 営業日のひとこと：題名が「営業日」などなら無し
+    const word = new Function(html.match(/function shopWord\(.*\n/)[0] + 'return shopWord;')();
+    assert.deepStrictEqual(['おもちゃDAY!! 13:00~15:00滞在', '営業日', '🏠 休業日', '無題'].map(title => word({ title })), ['おもちゃDAY!! 13:00~15:00滞在', '', '', '']);
     const wrap = (t, width, max) => w.posterWrap(t, width, x => [...x].length, max);
     assert.deepStrictEqual(wrap('もくもく作業会', 4, 3), { lines: ['もくもく', '作業会'], cut: false });
     assert.deepStrictEqual(wrap('探究会 vol.12', 7, 3).lines, ['探究会', 'vol.12']);
     assert.deepStrictEqual(wrap('交流会！', 3, 3).lines, ['交流', '会！']);
+    assert.deepStrictEqual(wrap('【交流会!】', 5, 3).lines, ['【交流', '会!】']); // 「!】」だけの行を作らない
     assert.ok(wrap('講演「好き」', 3, 9).lines.every(l => !/「$/.test(l) && !/^」/.test(l)));
     assert.deepStrictEqual(wrap('あいうえおかきくけこ', 3, 2), { lines: ['あいう', 'えお…'], cut: true });
     assert.deepStrictEqual(w.posterHeights([10, 10, 50], 90), [20, 20, 50]);

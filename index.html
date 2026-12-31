@@ -3580,6 +3580,7 @@ function shiftDay(day, n) {
 function weekDays(first) { return [0, 1, 2, 3, 4, 5, 6].map(i => shiftDay(first, i)); }
 function dowOf(day) { return (new Date(day + "T00:00:00Z").getUTCDay() + 6) % 7; } // 曜日。月曜が0、日曜が6
 function isShopDay(ev) { return ev.style === "営業日" || ev.style === "休業日"; } // 探究横丁の営業日・休業日（イベントではない）
+function shopWord(ev) { return /営業日|休業日|^無題$/.test(ev.title) ? "" : ev.title; } // 営業日のひとこと（「おもちゃDAY!!」など。シート「営業日」で書く）
 function calCol(day) { return calSunday ? (dowOf(day) + 1) % 7 : dowOf(day); } // 月間表示で、左から何番目か（0〜6）
 function weekTop(day) { return shiftDay(day, -calCol(day)); } // その日の週の、左端の日
 function monthTop(day) { return weekTop(day.slice(0, 7) + "-01"); } // その日の月の1日がある週の、左端の日
@@ -3870,7 +3871,7 @@ function renderDayPanel() {
 function dayItems(list) {
   const notes = list.filter(isShopDay).map(ev => {
     const t = startTime(ev) && endTime(ev) ? `　${startTime(ev)}〜${endTime(ev)}` : "";
-    return evEl("div", "cal-day-note " + calStyleClass(ev.style), `🏠 探究横丁は${ev.style}${ev.style === "営業日" ? t : ""}`);
+    return evEl("div", "cal-day-note " + calStyleClass(ev.style), `🏠 探究横丁は${ev.style}${ev.style === "営業日" ? t : ""}${shopWord(ev) ? "　" + shopWord(ev) : ""}`);
   });
   const rows = list.filter(ev => !isShopDay(ev)).map(ev => {
     const row = evEl("button", "cal-day-ev " + calStyleClass(ev.style));
@@ -3919,7 +3920,7 @@ function posterWrap(text, width, measure, max) {
       if (!line || measure(line + part) <= width) { line += part; continue; }
       const chars = [...line];
       let carry = "";
-      if (/^[、。，．！？!?）」』】〉》〜ー…・)\]]/.test(part) && chars.length > 1) carry = chars.pop();
+      while (/^[、。，．！？!?）」』】〉》〜ー…・)\]]/.test(carry + part) && chars.length > 1) carry = chars.pop() + carry;
       while (chars.length > 1 && /[「『【（〈《(\[]/.test(chars[chars.length - 1])) carry = chars.pop() + carry;
       lines.push(chars.join("").trimEnd());
       line = (carry + part).trimStart();
@@ -4002,14 +4003,26 @@ function drawPoster(shape, data, icon) {
   const gapOf = way => (way.tight || way.inline ? 4 : 9);
   const layout = (ev, w, size, way) => {
     const time = startTime(ev), place = firstPlace(ev) ? "@" + firstPlace(ev).replace(/LIVE$/, "") : "";
-    const title = posterWrap((way.inline ? time : "") + `【${ev.title}】`, w, t => widthOf(t, size), way.lines);
+    const name = `【${ev.title}】`;
+    let ts = size, title;
+    if (!way.inline && !agenda) { // マス目：少し小さくして1行（空白があれば、そこで分けて2行）に収まるなら、そうする。かっこの外側の空きは、はみ出してよい
+      const min = Math.max(14, size * 0.72), at = ev.title.search(/\s/), fit = lines => {
+        let s = size;
+        while (s > min && Math.max(...lines.map(t => widthOf(t, s))) > w + s * 0.7) s -= 0.5;
+        return Math.max(...lines.map(t => widthOf(t, s))) <= w + s * 0.7 ? s : 0;
+      };
+      const tries = [[name], ...(at > 0 && way.lines > 1 ? [[name.slice(0, at + 1), name.slice(at + 1).trim()]] : [])];
+      const lines = tries.find(fit);
+      if (lines) { ts = fit(lines); title = { lines, cut: false }; }
+    }
+    title = title || posterWrap((way.inline ? time : "") + name, w, t => widthOf(t, size), way.lines);
     let subs = [], ss = size * (agenda ? 0.84 : 0.96);
     if (!way.inline) {
       const one = (time ? time + "~" : "") + place;
-      while (widthOf(one, ss) > w && ss > size * 0.78) ss -= 0.5;
-      subs = (widthOf(one, ss) <= w ? [one] : [time ? time + "~" : "", posterWrap(place, w, t => widthOf(t, ss), 1).lines[0]]).filter(Boolean);
+      while (widthOf(one, ss) > w + 4 && ss > size * 0.7) ss -= 0.5;
+      subs = (widthOf(one, ss) <= w + 4 ? [one] : [time ? time + "~" : "", posterWrap(place, w, t => widthOf(t, ss), 1).lines[0]]).filter(Boolean);
     }
-    return { title, subs, ss, time, place, h: title.lines.length * size * 1.2 + subs.length * ss * 1.2 };
+    return { title, ts, subs, ss, time, place, h: title.lines.length * ts * 1.2 + subs.length * ss * 1.2 };
   };
   const stack = (list, w, size, way) => { // 1日分の高さ
     const items = list.map(ev => layout(ev, w, size, way));
@@ -4022,11 +4035,11 @@ function drawPoster(shape, data, icon) {
       const color = POSTER_COLOR[list[i].style] || POSTER_COLOR["コミュニティ限定"];
       let ty = y;
       it.title.lines.forEach((text, n) => {
-        write(text, text[0] === "【" ? x - size * 0.45 : x, ty + size * 0.95, size, color); // 「【」の左の空きを詰めて、下の行とそろえる
+        write(text, text[0] === "【" ? x - it.ts * 0.45 : x, ty + it.ts * 0.95, it.ts, color); // 「【」の左の空きを詰めて、下の行とそろえる
         if (!n && way.inline && it.time) write(it.time, x, ty + size * 0.95, size, INK);
         // 1日1段の画像で、右に余りがあれば場所も書く
         if (agenda && way.inline && it.title.lines.length === 1 && widthOf(text, size) + widthOf(it.place, it.ss) + size * 2 < w) write(it.place, x + w, ty + size * 0.95, it.ss, INK, "right");
-        ty += size * 1.2;
+        ty += it.ts * 1.2;
       });
       it.subs.forEach(sub => { write(sub, x, ty + it.ss * 0.95, it.ss, INK); ty += it.ss * 1.2; });
       y += it.h + gapOf(way);
@@ -4050,6 +4063,22 @@ function drawPoster(shape, data, icon) {
     box(x, y, w, size * 1.5, size * 0.75, open ? YELLOW : GRAY);
     write(text, x + size * 0.45, y + size * 1.11, size, INK);
     return w;
+  };
+  // 営業日のひとこと：印の下に付ける青い吹き出し。空白で行を分ける（「おもちゃDAY!! 13:00~15:00滞在」なら2行）
+  const bubbleOf = (d, w) => {
+    const shop = shopOf(d.list), word = shop ? shopWord(shop) : "";
+    if (!word) return null;
+    const [first, ...rest] = word.split(/\s+/), texts = [first, rest.join(" ")].filter(Boolean);
+    let size = wide ? 19 : 16;
+    while (size > 12 && Math.max(...texts.map(t => widthOf(t, size))) > w - 16) size -= 0.5;
+    const lines = texts.length > 1 ? texts.map(t => posterWrap(t, w - 16, x => widthOf(x, size), 1).lines[0]) : posterWrap(first, w - 16, x => widthOf(x, size), 2).lines;
+    return { size, lines, h: lines.length * size * 1.2 + 10 };
+  };
+  const drawBubble = (b, x, y, w, tailX) => {
+    const bw = Math.min(w, Math.max(...b.lines.map(t => widthOf(t, b.size))) + 24);
+    box(x, y, bw, b.h, Math.min(b.h / 2, 18), BLUE);
+    c.beginPath(); c.moveTo(tailX - 9, y + 3); c.lineTo(tailX + 9, y + 3); c.lineTo(tailX + 5, y - 9); c.fill();
+    b.lines.forEach((t, i) => write(t, x + bw / 2, y + 5 + b.size * (0.96 + i * 1.2), b.size, "#FFFFFF", "center"));
   };
   const line = (x1, y1, x2, y2) => { c.strokeStyle = LINE; c.lineWidth = 3; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
 
@@ -4075,7 +4104,8 @@ function drawPoster(shape, data, icon) {
       let ty = mid - Math.max(used, 0) / 2;
       if (shop) {
         const hours = shop.style === "営業日" && startTime(shop) && endTime(shop) ? ` ${startTime(shop)}〜${endTime(shop)}` : "";
-        badge(`探究横丁 ${shop.style}${hours}`, card.x + left, ty, badgeOf(plan.way), shop.style === "営業日");
+        const text = `探究横丁 ${shop.style}${hours}${shopWord(shop) ? "　" + shopWord(shop) : ""}`;
+        badge(posterWrap(text, w - 24, t => widthOf(t, badgeOf(plan.way)), 1).lines[0], card.x + left, ty, badgeOf(plan.way), shop.style === "営業日");
         ty += shopH(d, plan.way);
       }
       drawStack(events, card.x + left, ty, w, y + h - padOf(plan.way), plan.size, plan.way);
@@ -4085,6 +4115,7 @@ function drawPoster(shape, data, icon) {
     const cw = card.w / 7, dowH = tall ? 92 : wide ? 72 : 66, dr = tall ? 31 : wide ? 27 : 25, pad = wide ? 12 : 8, ds = wide ? 32 : 29, dateH = ds * (tall ? 1.55 : 1.25);
     const rows = [], colOf = d => (data.week ? data.days.indexOf(d) : calCol(d.day)); // 週は最初の日を左端に、月は画面と同じ並びに
     data.days.forEach(d => { if (!rows.length || (!data.week && calCol(d.day) === 0)) rows.push([]); rows[rows.length - 1].push(d); });
+    const bubbleH = d => { const b = bubbleOf(d, cw - pad * 2); return b ? b.h + 16 : 0; };
     const plan = choose(data.week ? [
       { max: 32, min: 22, lines: 5, whole: true }, { max: 26, min: 18, lines: 3 }, { max: 22, min: 17, lines: 2, inline: true },
     ] : [
@@ -4094,7 +4125,7 @@ function drawPoster(shape, data, icon) {
       const needs = rows.map(row => Math.max(...row.map(d => {
         const s = stack(eventsOf(d.list), cw - pad * 2, size, way);
         cut = cut || s.cut;
-        return dateH + Math.max(0, s.h - gapOf(way)) + pad * 1.5;
+        return dateH + bubbleH(d) + Math.max(0, s.h - gapOf(way)) + pad * 1.5;
       })));
       return { needs, cut };
     }, card.h - dowH);
@@ -4111,8 +4142,10 @@ function drawPoster(shape, data, icon) {
       row.forEach(d => {
         const x = card.x + cw * colOf(d) + pad, num = !data.week && d.day.endsWith("-01") && !oneMonth ? `${+d.day.slice(5, 7)}/1` : String(+d.day.slice(8)), shop = shopOf(d.list);
         write(num, x + 2, y + pad + ds * 0.92, ds, dayColor(d.dow));
-        if (shop) badge(shop.style, x + 2 + widthOf(num, ds) + (wide ? 16 : 10), y + pad - 1, wide ? 22 : 20, shop.style === "営業日");
-        drawStack(eventsOf(d.list), x, y + pad + dateH, cw - pad * 2, y + h - pad * 0.5, plan.size, plan.way);
+        const badgeX = x + 2 + widthOf(num, ds) + (wide ? 16 : 10), bubble = bubbleOf(d, cw - pad * 2);
+        if (shop) badge(shop.style, badgeX, y + pad - 1, wide ? 22 : 20, shop.style === "営業日");
+        if (bubble) drawBubble(bubble, x, y + pad + ds * 1.25 + 7, cw - pad * 2, badgeX + 24);
+        drawStack(eventsOf(d.list), x, y + pad + dateH + bubbleH(d), cw - pad * 2, y + h - pad * 0.5, plan.size, plan.way);
       });
       y += h;
     });
