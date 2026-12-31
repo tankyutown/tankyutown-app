@@ -3953,38 +3953,51 @@ function drawPoster(shape, data, icon) {
   const box = (x, y, w, h, r, color) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = color; c.fill(); };
   const tint = color => color + "1C"; // うすい色（#RRGGBB に透明度を足す）
 
-  // 背景
-  const bg = c.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, "#FFE99A"); bg.addColorStop(0.6, "#FFF8DC"); bg.addColorStop(1, "#FFF3C4");
+  // 外側は、横丁のSNSで使っている月間カレンダーの画像に合わせる：黄色からオレンジの地に白い枠、左上にロゴと月、右上に色の見本、いちばん下に案内
+  const bg = c.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, "#FFE05A"); bg.addColorStop(0.5, "#FFC44F"); bg.addColorStop(1, "#FF934F");
   c.fillStyle = bg; c.fillRect(0, 0, W, H);
+  const F = 28, noteH = wide ? 62 : tall ? 66 : 58, headH = wide ? 128 : tall ? 156 : 132;
+  const frame = { x: F, y: F, w: W - F * 2, h: H - F - noteH };
+  box(frame.x, frame.y, frame.w, frame.h, 14, "#FFFFFF");
+  let noteSize = wide ? 30 : 24;
+  while (widthOf(POSTER_NOTE, noteSize) > W - F * 2) noteSize -= 0.5; // 1行に収める
+  write(POSTER_NOTE, W / 2, H - noteH / 2 + noteSize * 0.36, noteSize, INK, "center");
 
-  // 見出しと凡例。インスタの一覧では左右が切れることがあるので、正方形・縦長では中央に置く
-  const M = wide ? 60 : 40, big = wide ? 92 : tall ? 104 : 84, small = wide ? 34 : 30;
-  const label = "探究タウン イベントカレンダー", base = wide ? 122 : tall ? 180 : 142;
-  const titleW = widthOf(data.title, big), yearW = widthOf(data.year, small);
-  let x = wide ? M : (W - titleW - 14 - yearW) / 2;
-  write(data.title, x, base, big, INK);
-  write(data.year, x + titleW + 14, base, small, SUB);
-  if (wide) write(label, x + titleW + 14 + yearW + 28, base, small, "#A95D17");
-  else write(label, W / 2, tall ? 72 : 54, small, "#A95D17", "center");
-  const keys = [];
-  if (data.events.some(ev => ev.style === "営業日")) keys.push(["営業日" + (data.hours ? " " + data.hours : ""), null]);
-  Object.keys(POSTER_COLOR).forEach(k => { if (data.events.some(ev => !isShopDay(ev) && calStyleClass(ev.style) === CAL_STYLES[k])) keys.push([k, POSTER_COLOR[k]]); });
-  const ks = wide ? 24 : 23, kh = ks + 16, kw = keys.map(k => widthOf(k[0], ks) + 32), kAll = kw.reduce((a, b) => a + b + 10, -10);
-  let kx = wide ? W - M - kAll : (W - kAll) / 2;
-  const ky = wide ? base - kh + 4 : base + (tall ? 28 : 20);
-  keys.forEach(([text, color], i) => {
-    box(kx, ky, kw[i], kh, kh / 2, color || YELLOW);
-    if (color) box(kx + 3, ky + 3, kw[i] - 6, kh - 6, kh / 2, "#FFFFFF");
-    write(text, kx + 16, ky + kh / 2 + ks * 0.36, ks, color || INK);
-    kx += kw[i] + 10;
+  // 右上：色の見本。2段に並べる（営業日・コミュニティ限定／オンライン・リアル）
+  const keys = [], keyName = k => (data.week ? k : k + "イベント");
+  if (data.events.some(ev => ev.style === "営業日")) keys.push(["営業日" + (data.hours ? "｜" + data.hours : ""), null]);
+  Object.keys(POSTER_COLOR).forEach(k => { if (data.events.some(ev => !isShopDay(ev) && calStyleClass(ev.style) === CAL_STYLES[k])) keys.push([keyName(k), POSTER_COLOR[k]]); });
+  const ks = wide ? 23 : 20, kh = ks + 18, mid = frame.y + headH / 2 + (tall ? 2 : 0), keyCols = [keys.slice(0, 2), keys.slice(2)].filter(col => col.length);
+  let kx = frame.x + frame.w - 22;
+  keyCols.reverse().forEach(col => {
+    const kw = Math.max(...col.map(k => widthOf(k[0], ks))) + 34;
+    kx -= kw;
+    col.forEach(([text, color], i) => {
+      const ky = mid + (i - col.length / 2) * (kh + 10) + 5;
+      box(kx, ky, kw, kh, kh / 2, color || YELLOW);
+      if (color) box(kx + 3, ky + 3, kw - 6, kh - 6, kh / 2, "#FFFFFF");
+      write(text, kx + kw / 2, ky + kh / 2 + ks * 0.36, ks, color || INK, "center");
+    });
+    kx -= 10;
   });
 
-  // 白いカード
-  const noteH = wide ? 44 : tall ? 46 : 38, foot = (wide ? 66 : tall ? 80 : 64) + noteH; // foot：名前の行と、いちばん下の案内の行
-  const top = wide ? 158 : ky + kh + (tall ? 26 : 18), card = { x: M, y: top, w: W - M * 2, h: H - foot - top };
-  c.save(); c.shadowColor = "rgba(119,91,38,.18)"; c.shadowBlur = 30; c.shadowOffsetY = 8; box(card.x, card.y, card.w, card.h, 32, "#FFFFFF"); c.restore();
-  c.save(); c.beginPath(); c.roundRect(card.x, card.y, card.w, card.h, 32); c.clip();
+  // 左上：ロゴ・「探究タウン」・月（週は期間）
+  const r = headH * 0.38, lx = frame.x + 20 + r;
+  if (icon) { c.save(); c.beginPath(); c.arc(lx, mid, r, 0, 7); c.clip(); c.drawImage(icon, lx - r, mid - r, r * 2, r * 2); c.restore(); }
+  const tx = lx + r + 18, label = "探究タウン イベントカレンダー", ys = wide ? 28 : 24, title = data.title.replace(/月$/, "");
+  const room = kx - tx - widthOf(data.year, ys) - 24;
+  let big = wide ? 84 : tall ? 92 : 80, ns = wide ? 26 : tall ? 25 : 22;
+  while (widthOf(label, ns) > kx - tx - 16) ns -= 0.5; // 右上の色の見本に重ならない大きさにする
+  while (widthOf(title, big) > room) big -= 1;
+  const base = mid + r * 0.94;
+  write(label, tx, mid - r * 0.52, ns, "#A95D17");
+  write(title, tx, base, big, INK);
+  write(data.year, tx + widthOf(title, big) + 12, base, ys, SUB);
+
+  // 白い枠の中の、カレンダーの部分
+  const card = { x: frame.x, y: frame.y + headH, w: frame.w, h: frame.h - headH };
+  c.save(); c.beginPath(); c.roundRect(frame.x, frame.y, frame.w, frame.h, 14); c.clip();
 
   // 1つの予定の中身。inline なら「19:00 題名」と続けて書き、そうでなければ「時間〜@場所」の行を題名の上に置く
   const agenda = data.week && !wide;                 // 週の正方形・縦長は1日1段。ほかはマス目
@@ -4113,14 +4126,6 @@ function drawPoster(shape, data, icon) {
   }
   c.restore();
 
-  // 下に、Qたんと「探究タウン」
-  let noteSize = wide ? 28 : 24;
-  while (widthOf(POSTER_NOTE, noteSize) > W - M * 2) noteSize -= 0.5; // 1行に収める
-  write(POSTER_NOTE, W / 2, H - (wide ? 22 : tall ? 26 : 18), noteSize, INK, "center");
-  const name = "探究タウン", ns = wide ? 34 : 32, r = 24, fy = H - noteH - (foot - noteH) / 2 + 4, nw = r * 2 + 12 + widthOf(name, ns);
-  const fx = (W - nw) / 2;
-  if (icon) { c.save(); c.beginPath(); c.arc(fx + r, fy, r, 0, 7); c.fillStyle = "#FFFFFF"; c.fill(); c.clip(); c.drawImage(icon, fx, fy - r, r * 2, r * 2); c.restore(); }
-  write(name, fx + r * 2 + 12, fy + ns * 0.36, ns, INK);
   return canvas;
 }
 
