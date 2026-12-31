@@ -988,10 +988,10 @@ body.home-mode .home-view { display: grid; }
 .ev-popup .ev-flyer { margin-top: 14px; border-radius: 18px; }
 .ev-popup .ev-flyer img { height: auto; }
 .ev-text { margin-top: 14px; white-space: pre-wrap; }
-/* ---- カレンダー（イベントの中）。色：オレンジ＝メンバー限定・青＝外部の人もOK。小さい文字でも読めるよう、濃い色にする（色覚のちがう人にも見分けやすい組み合わせ） ---- */
-:root { --cal-orange: #C25500; --cal-guest: #1B4F91; --cal-red: #D2382A; --cal-gray: #9A9384; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --cal-orange: #FFB547; --cal-guest: #8DB8E0; --cal-red: #FF8A7A; --cal-gray: #9A8F70; } }
-:root[data-theme="dark"] { --cal-orange: #FFB547; --cal-guest: #8DB8E0; --cal-red: #FF8A7A; --cal-gray: #9A8F70; }
+/* ---- カレンダー（イベントの中）。色：赤＝メンバー限定・青＝外部の人もOK。探究タウンの色見本（赤 #e73d1d・青 #306aa7）を使う ---- */
+:root { --cal-red: #E73D1D; --cal-gray: #9A9384; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --cal-red: #FF8A7A; --cal-gray: #9A8F70; } }
+:root[data-theme="dark"] { --cal-red: #FF8A7A; --cal-gray: #9A8F70; }
 /* 「カレンダー／種類から見る」と、右端の「月・週」「画像にする」を1行に並べる */
 .ev-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
 .ev-modes { display: inline-flex; margin: 0; }
@@ -999,8 +999,8 @@ body.home-mode .home-view { display: grid; }
 .ev-icon { margin-right: 4px; }
 .ev-bar .tab-bar { flex-shrink: 0; }
 .ev-bar .tab-btn { height: 32px; white-space: nowrap; }
-.cal-community { --c: var(--cal-orange); }
-.cal-guest { --c: var(--cal-guest); }
+.cal-community { --c: var(--cal-red); }
+.cal-guest { --c: var(--blue); }
 .cal-open { --c: var(--yellow); }
 .cal-closed { --c: var(--cal-gray); }
 .cal-head { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px 16px; margin-bottom: 14px; }
@@ -3937,7 +3937,7 @@ function openCalEvent(ev) {
 const POSTER_SIZE = { sq: [1080, 1080], tall: [1080, 1350], wide: [1920, 1080] };
 const POSTER_NAME = { sq: "1x1", tall: "4x5", wide: "16x9" };
 const POSTER_NOTE = "スペースの貸切予約も承っております！【予約】は各SNSのDMからお気軽にご相談ください！"; // 画像のいちばん下に入れる文
-const POSTER_COLOR = { "cal-community": "#C25500", "cal-guest": "#1B4F91" }; // 画面と同じく、濃いオレンジと濃い青
+const POSTER_COLOR = { "cal-community": "#E73D1D", "cal-guest": "#306AA7" }; // 探究タウンの色見本の赤と青（黄 #FEC81A・グレー #505050 も、下の drawPoster で使う）
 const POSTER_FONT = "'M PLUS Rounded 1c', 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', sans-serif"; // 元の画像に近い、太くて丸い文字。画像を作るときだけ読み込む（loadPosterFont）
 const POSTER_HOURS = "13:00〜18:00"; // 営業日の予定がまだ無いときに、右上に書く営業時間
 const POSTER_SEASON = ["🎍", "⛄", "🎎", "🌸", "🎏", "☔", "🎋", "🌻", "🎑", "🎃", "🍁", "🎄"]; // 月の数字の横に入れる絵（1月から）
@@ -4004,7 +4004,7 @@ function drawPoster(shape, data, icon) {
   const canvas = document.createElement("canvas");
   canvas.width = W; canvas.height = H;
   const c = canvas.getContext("2d");
-  const INK = "#545454", SUB = "#757575", LINE = "#CDCDCD", YELLOW = "#FFC918", BLUE = "#2C67A6", RED = "#EA3B1E", GRAY = "#C9C9CB";
+  const INK = "#505050", SUB = "#757575", LINE = "#CDCDCD", YELLOW = "#FEC81A", BLUE = POSTER_COLOR["cal-guest"], RED = POSTER_COLOR["cal-community"], GRAY = "#C9C9CB";
   const font = (size, weight = 800) => { c.font = `${weight} ${size}px ${POSTER_FONT}`; };
   // 絵（PLACE_CHAR）は1文字として、文字と同じ色で描く。幅は、右のすき間も入れて文字の1.2倍
   const ICONS = /([\uE001\uE002])/, iconW = 1.2;
