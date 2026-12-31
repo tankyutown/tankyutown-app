@@ -722,7 +722,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     assert.deepStrictEqual(titles(w.posterData(false)), ['営業日', '公開']);
     // 色は「だれが来てよいか」の2つ、オンライン・オフラインは開催場所からの絵。両方あればオフライン、分からなければ付けない
     assert.deepStrictEqual(['コミュニティ限定', 'しらない', 'オンライン', 'リアル', '営業日'].map(w.calLabel), ['メンバー限定', 'メンバー限定', '外部の人もOK', '外部の人もOK', '営業日']);
-    assert.deepStrictEqual([['Discord'], ['Zoom'], ['YouTubeLIVE'], ['Discord・探究横丁'], ['', '🍺｜探究酒場'], ['その他'], ['']].map(([place, category = '']) => w.placeIcon({ place, category })), ['💻', '💻', '💻', '🏠', '🏠', '', '']);
+    assert.deepStrictEqual([['Discord'], ['Zoom'], ['YouTubeLIVE'], ['Discord・探究横丁'], ['', '🍺｜探究酒場'], ['その他'], ['Discord・その他'], ['']].map(([place, category = '']) => w.placeIcon({ place, category })), ['💻', '💻', '💻', '🏠', '🏠', '🏠', '🏠', '']);
     const m = make('month').posterData(true);
     // 月の画像は、その月の日だけ（前後の月は空のマス）
     assert.deepStrictEqual([m.title, m.year, m.days.length, m.days[0].day, m.hours, titles(m).includes('公開')], ['12月', '2026', 31, '2026-12-01', '13:00〜18:00', false]);

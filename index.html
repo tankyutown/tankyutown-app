@@ -3481,10 +3481,12 @@ const CAL_STYLES = { "コミュニティ限定": "cal-community", "オンライ�
 function calStyleClass(style) { return CAL_STYLES[style] || "cal-community"; }
 const CAL_LABEL = { "cal-community": "メンバー限定", "cal-guest": "外部の人もOK" };
 function calLabel(style) { return CAL_LABEL[calStyleClass(style)] || style; }
-// 開催場所から決める、オンライン・オフライン。両方あればオフライン。分からなければ ""（絵を付けない）
+// 開催場所から決める、オンライン・オフライン。オンラインと分かる場所だけならオンライン、「その他」・知らない場所が1つでもあればオフライン
+// 場所が空欄で、カテゴリからも分からなければ ""（絵を付けない）。決め方は tankyutown/tankyutown の events/event_calendar.py の is_offline と同じ
 function placeKind(ev) {
-  if (/横丁/.test(ev.place) || /横丁|酒場|オフ会/.test(ev.category)) return "オフライン";
-  return /discord|zoom|youtube|instagram|stand\.fm/i.test(ev.place) ? "オンライン" : "";
+  const places = String(ev.place || "").split("・").filter(Boolean);
+  if (/横丁|酒場|オフ会/.test(ev.category) || places.some(p => !/discord|zoom|youtube|instagram|stand\.fm|meet|teams|オンライン|配信/i.test(p))) return "オフライン";
+  return places.length ? "オンライン" : "";
 }
 const PLACE_ICON = { "オンライン": "💻", "オフライン": "🏠", "": "" };
 const PLACE_KEY = "💻オンライン 🏠オフライン"; // 色の見本の横に書く、絵の説明
@@ -3595,7 +3597,7 @@ function shiftDay(day, n) {
 function weekDays(first) { return [0, 1, 2, 3, 4, 5, 6].map(i => shiftDay(first, i)); }
 function dowOf(day) { return (new Date(day + "T00:00:00Z").getUTCDay() + 6) % 7; } // 曜日。月曜が0、日曜が6
 function isShopDay(ev) { return ev.style === "営業日" || ev.style === "休業日"; } // 探究横丁の営業日・休業日（イベントではない）
-function shopWord(ev) { return /営業日|休業日|^無題$/.test(ev.title) ? "" : ev.title; } // 営業日のひとこと（「おもちゃDAY!!」など。シート「営業日」で書く）
+function shopWord(ev) { return /営業日|休業日|^無題$/.test(ev.title) ? "" : ev.title; } // 営業日のひとこと（「おもちゃDAY!! 13:00~15:00」など。Notion の「DAYイベント」か、シート「営業日」で書く）
 function calCol(day) { return calSunday ? (dowOf(day) + 1) % 7 : dowOf(day); } // 月間表示で、左から何番目か（0〜6）
 function weekTop(day) { return shiftDay(day, -calCol(day)); } // その日の週の、左端の日
 function monthTop(day) { return weekTop(day.slice(0, 7) + "-01"); } // その日の月の1日がある週の、左端の日
@@ -4097,12 +4099,12 @@ function drawPoster(shape, data, icon) {
     write(text, x + size * 0.45, y + size * 1.11, size, INK);
     return w;
   };
-  // 営業日のひとこと：青い吹き出し。空白で行を分ける（「おもちゃDAY!! 13:00~15:00滞在」なら2行）。max は幅の上限
+  // 営業日のひとこと：青い吹き出し。時間の前（無ければ最初の空白）で行を分ける（「おもちゃDAY!! 13:00~15:00滞在」なら2行）。max は幅の上限
   const cellW = card.w / 7;
   const bubbleOf = (d, max) => { // となりの日にもあって幅がせまいときは、左右の余白を減らす
     const shop = shopOf(d.list), word = shop ? shopWord(shop) : "";
     if (!word) return null;
-    const [first, ...rest] = word.split(/\s+/), texts = [first, rest.join(" ")].filter(Boolean), side = max < cellW * 1.2 ? 20 : 36, w = max - side;
+    const [, first, rest] = word.match(/^(.*?\S)\s+(\d{1,2}:\d{2}.*)$/) || word.match(/^(\S+)\s*(.*)$/), texts = [first, rest].filter(Boolean), side = max < cellW * 1.2 ? 20 : 36, w = max - side;
     let size = wide ? 20 : 17;
     while (size > 12 && Math.max(...texts.map(t => widthOf(t, size))) > w) size -= 0.5;
     const lines = texts.length > 1 ? texts.map(t => posterWrap(t, w, x => widthOf(x, size), 1).lines[0]) : posterWrap(first, w, x => widthOf(x, size), 2).lines;
