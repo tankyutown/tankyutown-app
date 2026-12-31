@@ -1338,7 +1338,7 @@ body.home-mode .home-view { display: grid; }
       <button class="tab-btn" type="button" data-shape="wide">横長 16:9</button>
     </div>
     <label class="cal-img-check"><input type="checkbox" id="calImgCommunity" checked>コミュニティ限定の予定も入れる</label>
-    <label class="cal-img-check" id="calImgPlaceRow"><input type="checkbox" id="calImgPlace">場所も入れる（文字は小さくなります）</label>
+    <label class="cal-img-check" id="calImgPlaceRow"><input type="checkbox" id="calImgPlace" checked>場所も入れる</label>
     <div class="cal-img-preview"><img id="calImgPreview" alt="" hidden></div>
     <div class="cal-img-btns">
       <button type="button" class="main" id="calImgCopy">📋 コピー</button>
@@ -4023,7 +4023,7 @@ function drawPoster(shape, data, icon) {
         for (let s = size; s >= min; s -= 0.5) if (texts.every(t => net(t, s) <= w)) return s;
         return 0;
       };
-      const min = Math.max(14, size * (way.only ? 0.85 : 0.72)), at = ev.title.search(/\s/);
+      const min = Math.max(14, size * 0.85), at = ev.title.search(/\s/);
       const tries = [[name], ...(at > 0 && way.lines > 1 ? [[name.slice(0, at + 1), name.slice(at + 1).trim()]] : [])];
       const lines = way.inline ? null : tries.find(t => shrink(t, min)), text = (way.inline ? time : "") + name;
       if (lines) { ts = shrink(lines, min); title = { lines, cut: false }; }
@@ -4154,11 +4154,9 @@ function drawPoster(shape, data, icon) {
     const topH = Math.max(0, ...bubbles[0].map(b => b.h + 8 - (dowH / 2 + 4 - dr))); // 1段目の吹き出しは、曜日の丸との間に置く
     const plan = choose(data.week ? [
       { max: 32, min: 22, lines: 5, whole: true }, { max: 26, min: 18, lines: 3 }, { max: 22, min: 17, lines: 2, inline: true },
-    ] : data.noPlace ? [ // 題名と時間だけ。文字は大きめにして、長い題名は途中で切らずに折り返す
-      { max: wide ? 30 : 22, min: wide ? 24 : 20, lines: 6, whole: true, only: true }, { max: wide ? 23 : 19, min: 17, lines: 6, whole: true, only: true, tight: true },
+    ] : [ // 長い題名は途中で切らずに折り返す。only は場所を書かない（「場所も入れる」を外したとき）
+      { max: wide ? 30 : 22, min: wide ? 24 : 19, lines: 6, whole: true, only: data.noPlace }, { max: wide ? 23 : 18, min: 16, lines: 6, whole: true, only: data.noPlace, tight: true },
       { max: wide ? 24 : 19, min: 17, lines: 6, whole: true, inline: true, tight: true }, { max: 19, min: 16, lines: 3, inline: true, tight: true }, { max: 17, min: 15, lines: 2, inline: true, tight: true }, // 予定が多い月は「20:00【題名】」と続けて書く
-    ] : [
-      { max: wide ? 27 : 20, min: 17, lines: 5, whole: true }, { max: 18, min: 15, lines: 5, whole: true, tight: true }, { max: 19, min: 16, lines: 2 }, { max: 18, min: 15, lines: 2, inline: true },
     ], (size, way) => {
       let cut = false;
       const needs = rows.map((row, r) => Math.max(...row.map(d => {
