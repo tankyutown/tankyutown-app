@@ -3892,6 +3892,7 @@ function openCalEvent(ev) {
 // 配色はダークモードでも明るいまま。文字は、その期間の予定が全部入るいちばん大きいサイズを選ぶ（staff.html の発信用の画像と同じ雰囲気）
 const POSTER_SIZE = { sq: [1080, 1080], tall: [1080, 1350], wide: [1920, 1080] };
 const POSTER_NAME = { sq: "1x1", tall: "4x5", wide: "16x9" };
+const POSTER_NOTE = "スペースの貸切予約も承っております！【予約】は各SNSのDMからお気軽にご相談ください！"; // 画像のいちばん下に入れる文
 const POSTER_COLOR = { "コミュニティ限定": "#E07B00", "オンライン": "#306AA7", "リアル": "#D2382A" };
 const POSTER_FONT = "'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', sans-serif";
 let posterShape = "sq", posterBlob = null, posterJob = 0;
@@ -3980,7 +3981,7 @@ function drawPoster(shape, data, icon) {
   });
 
   // 白いカード
-  const foot = wide ? 74 : tall ? 88 : 72;
+  const noteH = wide ? 44 : tall ? 46 : 38, foot = (wide ? 66 : tall ? 80 : 64) + noteH; // foot：名前の行と、いちばん下の案内の行
   const top = wide ? 158 : ky + kh + (tall ? 26 : 18), card = { x: M, y: top, w: W - M * 2, h: H - foot - top };
   c.save(); c.shadowColor = "rgba(119,91,38,.18)"; c.shadowBlur = 30; c.shadowOffsetY = 8; box(card.x, card.y, card.w, card.h, 32, "#FFFFFF"); c.restore();
   c.save(); c.beginPath(); c.roundRect(card.x, card.y, card.w, card.h, 32); c.clip();
@@ -4113,7 +4114,10 @@ function drawPoster(shape, data, icon) {
   c.restore();
 
   // 下に、Qたんと「探究タウン」
-  const name = "探究タウン", ns = wide ? 34 : 32, r = 24, fy = H - foot / 2 + (wide ? 4 : 2), nw = r * 2 + 12 + widthOf(name, ns);
+  let noteSize = wide ? 28 : 24;
+  while (widthOf(POSTER_NOTE, noteSize) > W - M * 2) noteSize -= 0.5; // 1行に収める
+  write(POSTER_NOTE, W / 2, H - (wide ? 22 : tall ? 26 : 18), noteSize, INK, "center");
+  const name = "探究タウン", ns = wide ? 34 : 32, r = 24, fy = H - noteH - (foot - noteH) / 2 + 4, nw = r * 2 + 12 + widthOf(name, ns);
   const fx = (W - nw) / 2;
   if (icon) { c.save(); c.beginPath(); c.arc(fx + r, fy, r, 0, 7); c.fillStyle = "#FFFFFF"; c.fill(); c.clip(); c.drawImage(icon, fx, fy - r, r * 2, r * 2); c.restore(); }
   write(name, fx + r * 2 + 12, fy + ns * 0.36, ns, INK);
@@ -4149,7 +4153,7 @@ async function makeCalImage() {
     const icon = new Image();
     icon.src = "images/qtan-icon.png";
     // 画像の中だけに出る文字も、丸い文字で描けるように先に読み込む（読めなければ端末の文字で描く）
-    const words = [...new Set(data.events.map(ev => ev.title + ev.place).join("") + "0123456789:/@〜…月火水木金土日年件ほか探究タウン横丁営業休業日イベントカレンダーコミュニティ限定オンラインリアル")].join("");
+    const words = [...new Set(data.events.map(ev => ev.title + ev.place).join("") + POSTER_NOTE + "0123456789:/@〜…月火水木金土日年件ほか探究タウン横丁営業休業日イベントカレンダーコミュニティ限定オンラインリアル")].join("");
     const wait = new Promise(done => setTimeout(done, 5000));
     await Promise.race([Promise.all([document.fonts.load(`700 24px 'Zen Maru Gothic'`, words), icon.decode()].map(p => p.catch(() => {}))), wait]);
     if (job !== posterJob) return;
