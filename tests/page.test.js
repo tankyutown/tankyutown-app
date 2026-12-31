@@ -773,6 +773,30 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     console.log('staff.html: posters OK');
   }
 
+  // 新しい版への自動更新
+  {
+    const code = html.slice(html.indexOf('function isNewerPage('), html.indexOf('document.addEventListener("visibilitychange", checkUpdate)'));
+    const run = async ({ latest = 'Thu, 31 Dec 2026 07:00:00 GMT', mine = '2026-12-31T06:00:00Z', busy = false, login = '', store = {}, times = 1, visible = 'visible', down = false } = {}) => {
+      const log = [];
+      const check = new Function('document', 'location', 'fetch', 'sessionStorage', 'LOGIN_START', 'currentSection', code + 'return checkUpdate;')(
+        { visibilityState: visible, lastModified: mine, querySelector: () => (busy ? {} : null), querySelectorAll: () => [{ value: '' }] },
+        { pathname: '/app/', reload: () => log.push('reload') },
+        async (url, o) => { if (down) throw new Error('down'); log.push(o.method || o.cache); return { ok: true, headers: { get: () => latest }, text: async () => '' }; },
+        { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; } }, { back: login }, 'events');
+      for (let i = 0; i < times; i++) await check();
+      return { log, store };
+    };
+    const first = await run();
+    assert.deepStrictEqual(first.log, ['HEAD', 'reload', 'reload']);
+    assert.strictEqual(first.store.updateSection, 'events');
+    assert.deepStrictEqual((await run({ store: first.store })).log, ['HEAD']);   // 同じ版で2回は読み込み直さない
+    assert.deepStrictEqual((await run({ mine: '2026-12-31T07:00:00Z', times: 3 })).log, ['HEAD']);   // 新しくなければそのまま。続けて聞かない
+    for (const o of [{ busy: true }, { login: 'x' }]) assert.deepStrictEqual((await run(o)).log, ['HEAD', 'reload']);   // 取り直すだけ
+    for (const o of [{ latest: null }, { latest: 'x' }]) assert.deepStrictEqual((await run(o)).log, ['HEAD']);
+    for (const o of [{ visible: 'hidden' }, { down: true }]) assert.deepStrictEqual((await run(o)).log, []);
+    console.log('index.html: auto update OK');
+  }
+
   // iPhone のホーム画面のアイコン（探究タウンアプリだけ）：180×180 で、透明を含まない（PNG の色の種類 2 = 透明なし）
   assert.ok(html.includes('id="touchIcon" href="images/apple-touch-icon.png"') && !stats.includes('apple-touch-icon'));
   for (const name of ['apple-touch-icon', 'apple-touch-icon-dark']) {

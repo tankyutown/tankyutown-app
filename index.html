@@ -4374,6 +4374,41 @@ function toggleTheme() {
   }
   fetchData();
 })();
+
+// ---- 新しい版への自動更新 ----
+// 開いたときと、ほかのアプリから戻ってきたときに、公開中のページの日付（Last-Modified）を聞き、今のページより新しければ読み込み直す。
+// ホーム画面から開くと、前のページが残ったままになることがあるため。見ている途中・入力中・ログインの途中では読み込み直さない（次に戻ってきたときに、また確かめる）
+function isNewerPage(latest, mine) { // どちらも日付の文字。読めないときは、更新しない
+  return Date.parse(latest) - Date.parse(mine) > 1000;
+}
+function isBusyForUpdate() {
+  const typed = [...document.querySelectorAll("#passInput, #searchInput")].some(i => i.value);
+  return typed || !!document.querySelector(".overlay.show, #showView.show") || !!(LOGIN_START.back || LOGIN_START.want);
+}
+let updateCheckedAt = 0;
+async function checkUpdate() {
+  if (document.visibilityState !== "visible" || Date.now() - updateCheckedAt < 60000) return;
+  const began = updateCheckedAt = Date.now();
+  try {
+    const res = await fetch(location.pathname, { method: "HEAD", cache: "no-store" });
+    const latest = res.ok && res.headers.get("Last-Modified");
+    if (!latest || !isNewerPage(latest, document.lastModified)) return;
+    if (sessionStorage.getItem("updatedTo") === latest) return; // 同じ版で2回は読み込み直さない（くり返しを防ぐ）
+    await (await fetch(location.pathname, { cache: "reload" })).text(); // 端末に残っている前のページを、新しいものに置きかえる
+    if (isBusyForUpdate() || Date.now() - began > 6000) return; // 使い始めてから急に切り替わらないように、すぐ終わったときだけ
+    sessionStorage.setItem("updatedTo", latest);
+    sessionStorage.setItem("updateSection", currentSection);
+    location.reload();
+  } catch (e) { /* 通信できないときなどは、今のページのまま使う */ }
+}
+document.addEventListener("visibilitychange", checkUpdate);
+window.addEventListener("pageshow", checkUpdate);
+// 新しい版に読み込み直したときは、見ていた所（イベント・メンバー）に戻る
+try {
+  const section = sessionStorage.getItem("updateSection");
+  sessionStorage.removeItem("updateSection");
+  if (section === "events" || section === "members") openSection(section);
+} catch (e) { /* 使えないブラウザでは何もしない */ }
 </script>
 </body>
 </html>
