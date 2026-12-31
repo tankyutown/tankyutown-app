@@ -736,8 +736,9 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     assert.deepStrictEqual(wrap('探究会 vol.12', 7, 3).lines, ['探究会', 'vol.12']);
     assert.deepStrictEqual(wrap('交流会！', 3, 3).lines, ['交流', '会！']);
     assert.deepStrictEqual(wrap('【交流会!】', 5, 3).lines, ['【交流', '会!】']); // 「!】」だけの行を作らない
+    assert.deepStrictEqual(wrap('【ゆるカフェ!】', 7, 3).lines, ['【ゆる', 'カフェ!】']); // 言葉の途中では切らない
     assert.ok(wrap('講演「好き」', 3, 9).lines.every(l => !/「$/.test(l) && !/^」/.test(l)));
-    assert.deepStrictEqual(wrap('あいうえおかきくけこ', 3, 2), { lines: ['あいう', 'えお…'], cut: true });
+    assert.deepStrictEqual(wrap('ABCDEFGHIJ', 3, 2), { lines: ['ABC', 'DE…'], cut: true });
     assert.deepStrictEqual(w.posterHeights([10, 10, 50], 90), [20, 20, 50]);
     assert.deepStrictEqual(w.posterHeights([100, 300], 200), [50, 150]);
     console.log('index.html: calendar image OK');

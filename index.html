@@ -1103,6 +1103,7 @@ body.home-mode .home-view { display: grid; }
 .cal-img-shapes .tab-btn { flex: 1; height: 38px; justify-content: center; padding: 0 4px; }
 .cal-img-check { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; cursor: pointer; }
 .cal-img-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.cal-img-check[hidden] { display: none; }
 .cal-img-preview { display: grid; place-items: center; min-height: 180px; margin: 8px 0 12px; }
 .cal-img-preview img { display: block; max-width: 100%; max-height: 42vh; border-radius: 14px; border: 1px solid var(--border); }
 .cal-img-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -1337,6 +1338,7 @@ body.home-mode .home-view { display: grid; }
       <button class="tab-btn" type="button" data-shape="wide">横長 16:9</button>
     </div>
     <label class="cal-img-check"><input type="checkbox" id="calImgCommunity" checked>コミュニティ限定の予定も入れる</label>
+    <label class="cal-img-check" id="calImgDetailRow"><input type="checkbox" id="calImgDetail">時間と場所も入れる（文字は小さくなります）</label>
     <div class="cal-img-preview"><img id="calImgPreview" alt="" hidden></div>
     <div class="cal-img-btns">
       <button type="button" class="main" id="calImgCopy">📋 コピー</button>
@@ -3911,11 +3913,23 @@ function posterData(community) {
     hours: openHours(events.filter(ev => ev.style === "営業日")), events,
     days: days.map(day => ({ day, dow: dowOf(day), list: events.filter(ev => ev.when.startsWith(day)) })) };
 }
+// 折り返してよい所で分ける。言葉の途中（「カフ／ェ」「はじめまし／て」）では切らず、「！」や「】」は前の言葉に、「【」は後ろの言葉に付ける
+const posterWords = Intl.Segmenter ? new Intl.Segmenter("ja", { granularity: "word" }) : null;
+function posterTokens(text) {
+  const parts = text.match(/[A-Za-z0-9'&.:/_-]+|\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}\p{Emoji_Modifier}]*|[ぁ-んァ-ヶー々〇\p{Script=Han}]+|./gu) || [];
+  const tokens = [];
+  parts.flatMap(p => (posterWords && /^[ぁ-んァ-ヶー々〇\p{Script=Han}]/u.test(p) ? [...posterWords.segment(p)].map(s => s.segment) : /^[ぁ-んァ-ヶー々〇\p{Script=Han}]/u.test(p) ? [...p] : [p])).forEach(t => {
+    const last = tokens[tokens.length - 1];
+    if (last && last !== " " && (/^[、。，．！？!?）」』】〉》〜ー…・)\]]/.test(t) || /[「『【（〈《(\[]$/.test(last))) tokens[tokens.length - 1] += t;
+    else tokens.push(t);
+  });
+  return tokens;
+}
 // 幅に合わせて折り返す。英数字の途中では切らず、閉じるかっこや「、」を行の頭に、開くかっこを行の終わりに置かない。max 行を超えたら「…」にする
 function posterWrap(text, width, measure, max) {
   const lines = [];
   let line = "";
-  for (const token of String(text).replace(/\s+/g, " ").match(/[A-Za-z0-9'&.:/_-]+|\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}\p{Emoji_Modifier}]*|./gu) || []) {
+  for (const token of posterTokens(String(text).replace(/\s+/g, " "))) {
     for (const part of measure(token) > width ? [...token] : [token]) {
       if (!line || measure(line + part) <= width) { line += part; continue; }
       const chars = [...line];
@@ -4005,19 +4019,24 @@ function drawPoster(shape, data, icon) {
     const time = startTime(ev), place = firstPlace(ev) ? "@" + firstPlace(ev).replace(/LIVE$/, "") : "";
     const name = `【${ev.title}】`;
     let ts = size, title;
-    if (!way.inline && !agenda) { // マス目：少し小さくして1行（空白があれば、そこで分けて2行）に収まるなら、そうする。かっこの外側の空きは、はみ出してよい
-      const min = Math.max(14, size * 0.72), at = ev.title.search(/\s/), fit = lines => {
-        let s = size;
-        while (s > min && Math.max(...lines.map(t => widthOf(t, s))) > w + s * 0.7) s -= 0.5;
-        return Math.max(...lines.map(t => widthOf(t, s))) <= w + s * 0.7 ? s : 0;
+    if (!way.inline && !agenda) { // マス目：少し小さくして1行（空白があれば、そこで分けて2行）に収まるなら、そうする
+      const net = (t, s) => widthOf(t, s) - (t[0] === "【" ? s * 0.45 : 0) - (t.endsWith("】") ? s * 0.4 : 0); // かっこの外側の空きは、はみ出してよい
+      const shrink = (texts, min) => { // texts がどれも幅に収まる大きさ。min まで小さくしても入らなければ 0
+        for (let s = size; s >= min; s -= 0.5) if (texts.every(t => net(t, s) <= w)) return s;
+        return 0;
       };
+      const min = Math.max(14, size * (way.only ? 0.85 : 0.72)), at = ev.title.search(/\s/);
       const tries = [[name], ...(at > 0 && way.lines > 1 ? [[name.slice(0, at + 1), name.slice(at + 1).trim()]] : [])];
-      const lines = tries.find(fit);
-      if (lines) { ts = fit(lines); title = { lines, cut: false }; }
+      const lines = tries.find(t => shrink(t, min));
+      if (lines) { ts = shrink(lines, min); title = { lines, cut: false }; }
+      else { // 折り返すときも、長い英語の名前が途中で切れない大きさにする
+        ts = shrink(posterTokens(name), Math.min(size, 14)) || size;
+        title = posterWrap(name, w, t => net(t, ts), way.lines);
+      }
     }
     title = title || posterWrap((way.inline ? time : "") + name, w, t => widthOf(t, size), way.lines);
     let subs = [], ss = size * (agenda ? 0.84 : 0.96);
-    if (!way.inline) {
+    if (!way.inline && !way.only) {
       const one = (time ? time + "~" : "") + place;
       while (widthOf(one, ss) > w + 4 && ss > size * 0.7) ss -= 0.5;
       subs = (widthOf(one, ss) <= w + 4 ? [one] : [time ? time + "~" : "", posterWrap(place, w, t => widthOf(t, ss), 1).lines[0]]).filter(Boolean);
@@ -4029,9 +4048,10 @@ function drawPoster(shape, data, icon) {
     return { h: items.reduce((a, i) => a + i.h + gapOf(way), 0), cut: items.some(i => i.title.cut) };
   };
   const drawStack = (list, x, y, w, bottom, size, way) => { // 入りきらない分は「ほか○件」
+    const all = y + stack(list, w, size, way).h - gapOf(way) <= bottom + 1; // 全部入るなら、「ほか○件」の場所は空けない
     for (let i = 0; i < list.length; i++) {
       const it = layout(list[i], w, size, way), last = i === list.length - 1;
-      if (y + it.h + (last ? 0 : size * 1.3) > bottom + 1) { write(`ほか${list.length - i}件`, x + 4, Math.min(y + size, bottom - 2), size * 0.9, SUB); return; }
+      if (!all && y + it.h + (last ? 0 : size * 1.3) > bottom + 1) { write(`ほか${list.length - i}件`, x + 4, Math.min(y + size, bottom - 2), size * 0.9, SUB); return; }
       const color = POSTER_COLOR[list[i].style] || POSTER_COLOR["コミュニティ限定"];
       let ty = y;
       it.title.lines.forEach((text, n) => {
@@ -4136,6 +4156,9 @@ function drawPoster(shape, data, icon) {
     const topH = Math.max(0, ...bubbles[0].map(b => b.h + 8 - (dowH / 2 + 4 - dr))); // 1段目の吹き出しは、曜日の丸との間に置く
     const plan = choose(data.week ? [
       { max: 32, min: 22, lines: 5, whole: true }, { max: 26, min: 18, lines: 3 }, { max: 22, min: 17, lines: 2, inline: true },
+    ] : data.titleOnly ? [ // 題名だけ。文字は大きめにして、長い題名は途中で切らずに折り返す
+      { max: wide ? 30 : 22, min: wide ? 24 : 20, lines: 6, whole: true, only: true }, { max: wide ? 23 : 19, min: 17, lines: 6, whole: true, only: true, tight: true },
+      { max: 20, min: 17, lines: 3, only: true, tight: true }, { max: 18, min: 16, lines: 2, only: true, tight: true },
     ] : [
       { max: wide ? 27 : 20, min: 17, lines: 5, whole: true }, { max: 18, min: 15, lines: 5, whole: true, tight: true }, { max: 19, min: 16, lines: 2 }, { max: 18, min: 15, lines: 2, inline: true },
     ], (size, way) => {
@@ -4188,6 +4211,7 @@ function loadPosterFont() {
 }
 function openCalImage() {
   document.getElementById("calImgTitle").textContent = calView === "week" ? "1週間のカレンダーを画像にする" : "1か月のカレンダーを画像にする";
+  document.getElementById("calImgDetailRow").hidden = calView === "week"; // 週の画像は場所に余裕があるので、いつも時間と場所を入れる
   document.getElementById("calImgPopup").scrollTop = 0;
   try { history.pushState({ calImage: true }, ""); } catch (e) { /* 使えないブラウザでは何もしない */ }
   document.getElementById("calImgOverlay").classList.add("show");
@@ -4212,6 +4236,7 @@ async function makeCalImage() {
   msg.textContent = "画像を作っています…";
   try {
     const data = posterData(document.getElementById("calImgCommunity").checked);
+    data.titleOnly = !data.week && !document.getElementById("calImgDetail").checked;
     const icon = new Image();
     icon.src = "images/qtan-icon.png";
     // 画像の中だけに出る文字も、丸い文字で描けるように先に読み込む（読めなければ端末の文字で描く）
@@ -4240,6 +4265,7 @@ document.getElementById("calImgShapes").onclick = e => {
   if (shape && shape !== posterShape) { posterShape = shape; makeCalImage(); }
 };
 document.getElementById("calImgCommunity").onchange = makeCalImage;
+document.getElementById("calImgDetail").onchange = makeCalImage;
 document.getElementById("calImgCopy").onclick = async () => {
   const msg = document.getElementById("calImgMsg");
   if (!posterBlob) return;
