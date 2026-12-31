@@ -3893,20 +3893,22 @@ function openCalEvent(ev) {
 const POSTER_SIZE = { sq: [1080, 1080], tall: [1080, 1350], wide: [1920, 1080] };
 const POSTER_NAME = { sq: "1x1", tall: "4x5", wide: "16x9" };
 const POSTER_NOTE = "スペースの貸切予約も承っております！【予約】は各SNSのDMからお気軽にご相談ください！"; // 画像のいちばん下に入れる文
-const POSTER_COLOR = { "コミュニティ限定": "#E07B00", "オンライン": "#306AA7", "リアル": "#D2382A" };
-const POSTER_FONT = "'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', sans-serif";
+const POSTER_COLOR = { "コミュニティ限定": "#F29100", "オンライン": "#2C67A6", "リアル": "#EA3B1E" };
+const POSTER_FONT = "'M PLUS Rounded 1c', 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', sans-serif"; // 元の画像に近い、太くて丸い文字。画像を作るときだけ読み込む（loadPosterFont）
+const POSTER_HOURS = "13:00〜18:00"; // 営業日の予定がまだ無いときに、右上に書く営業時間
+const POSTER_SEASON = ["🎍", "⛄", "🎎", "🌸", "🎏", "☔", "🎋", "🌻", "🎑", "🎃", "🍁", "🎄"]; // 月の数字の横に入れる絵（1月から）
 let posterShape = "sq", posterBlob = null, posterJob = 0;
 
 // 画像に入れる予定と見出し。community が false なら、コミュニティ限定の予定を除く
 function posterData(community) {
   const week = calView === "week", { first, end } = calLimits();
   const { month, days: all } = week ? { month: "", days: weekDays(calWeek) } : monthWindow();
-  const days = all.filter(day => week || (day >= first && day <= end && !isBeforeMonth(day, month, all))); // 予定を受け取っていない日と、画面で空けているマスは、空にする
+  const days = all.filter(day => day >= first && day <= end && day.startsWith(month)); // 月の画像は、その月の日だけ（元の画像と同じ）。予定を受け取っていない日も空ける
   const events = calEvents.filter(ev => days.includes(ev.when.slice(0, 10)) && (community || calStyleClass(ev.style) !== "cal-community"));
   const md = day => `${+day.slice(5, 7)}/${+day.slice(8)}`;
-  return { week, year: (month || days[0]).slice(0, 4), title: month ? `${+month.slice(5)}月` : `${md(days[0])}〜${md(days[days.length - 1])}`,
+  return { week, community, year: (month || days[0]).slice(0, 4), title: month ? `${+month.slice(5)}月` : `${md(days[0])}〜${md(days[days.length - 1])}`,
     hours: openHours(events.filter(ev => ev.style === "営業日")), events,
-    days: days.map(day => ({ day, dow: dowOf(day), other: !!month && !day.startsWith(month), list: events.filter(ev => ev.when.startsWith(day)) })) };
+    days: days.map(day => ({ day, dow: dowOf(day), list: events.filter(ev => ev.when.startsWith(day)) })) };
 }
 // 幅に合わせて折り返す。英数字の途中では切らず、閉じるかっこや「、」を行の頭に、開くかっこを行の終わりに置かない。max 行を超えたら「…」にする
 function posterWrap(text, width, measure, max) {
@@ -3946,73 +3948,68 @@ function drawPoster(shape, data, icon) {
   const canvas = document.createElement("canvas");
   canvas.width = W; canvas.height = H;
   const c = canvas.getContext("2d");
-  const INK = "#4A4234", SUB = "#756B5A", LINE = "#EEE6D5", YELLOW = "#F8CA3F", BLUE = "#306AA7", RED = "#D2382A", GRAY = "#8A8373";
-  const font = (size, weight = 700) => { c.font = `${weight} ${size}px ${POSTER_FONT}`; };
+  const INK = "#545454", SUB = "#757575", LINE = "#CDCDCD", YELLOW = "#FFC918", BLUE = POSTER_COLOR["オンライン"], RED = POSTER_COLOR["リアル"], GRAY = "#C9C9CB";
+  const font = (size, weight = 800) => { c.font = `${weight} ${size}px ${POSTER_FONT}`; };
   const widthOf = (text, size, weight) => { font(size, weight); return c.measureText(text).width; };
-  const write = (text, x, y, size, color, align = "left", weight = 700) => { font(size, weight); c.fillStyle = color; c.textAlign = align; c.fillText(text, x, y); };
+  const write = (text, x, y, size, color, align = "left", weight = 800) => { font(size, weight); c.fillStyle = color; c.textAlign = align; c.fillText(text, x, y); };
   const box = (x, y, w, h, r, color) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = color; c.fill(); };
-  const tint = color => color + "1C"; // うすい色（#RRGGBB に透明度を足す）
 
-  // 外側は、横丁のSNSで使っている月間カレンダーの画像に合わせる：黄色からオレンジの地に白い枠、左上にロゴと月、右上に色の見本、いちばん下に案内
+  // 横丁のSNSで使っている月間カレンダーの画像に合わせる。縦長（1080×1350）は元の画像とほぼ同じ配置、正方形・横長は縦をつめる
   const bg = c.createLinearGradient(0, 0, W, H);
   bg.addColorStop(0, "#FFE05A"); bg.addColorStop(0.5, "#FFC44F"); bg.addColorStop(1, "#FF934F");
   c.fillStyle = bg; c.fillRect(0, 0, W, H);
-  const F = 28, noteH = wide ? 62 : tall ? 66 : 58, headH = wide ? 128 : tall ? 156 : 132;
-  const frame = { x: F, y: F, w: W - F * 2, h: H - F - noteH };
-  box(frame.x, frame.y, frame.w, frame.h, 14, "#FFFFFF");
-  let noteSize = wide ? 30 : 24;
+  const F = 28, topY = tall ? 48 : 28, noteH = wide ? 60 : tall ? 50 : 48, headH = wide ? 126 : tall ? 188 : 152;
+  const frame = { x: F, y: topY, w: W - F * 2, h: H - topY - noteH };
+  box(frame.x, frame.y, frame.w, frame.h, 6, "#FFFFFF");
+  let noteSize = wide ? 30 : 25;
   while (widthOf(POSTER_NOTE, noteSize) > W - F * 2) noteSize -= 0.5; // 1行に収める
   write(POSTER_NOTE, W / 2, H - noteH / 2 + noteSize * 0.36, noteSize, INK, "center");
 
-  // 右上：色の見本。2段に並べる（営業日・コミュニティ限定／オンライン・リアル）
-  const keys = [], keyName = k => (data.week ? k : k + "イベント");
-  if (data.events.some(ev => ev.style === "営業日")) keys.push(["営業日" + (data.hours ? "｜" + data.hours : ""), null]);
-  Object.keys(POSTER_COLOR).forEach(k => { if (data.events.some(ev => !isShopDay(ev) && calStyleClass(ev.style) === CAL_STYLES[k])) keys.push([keyName(k), POSTER_COLOR[k]]); });
-  const ks = wide ? 23 : 20, kh = ks + 18, mid = frame.y + headH / 2 + (tall ? 2 : 0), keyCols = [keys.slice(0, 2), keys.slice(2)].filter(col => col.length);
-  let kx = frame.x + frame.w - 22;
-  keyCols.reverse().forEach(col => {
-    const kw = Math.max(...col.map(k => widthOf(k[0], ks))) + 34;
-    kx -= kw;
-    col.forEach(([text, color], i) => {
-      const ky = mid + (i - col.length / 2) * (kh + 10) + 5;
-      box(kx, ky, kw, kh, kh / 2, color || YELLOW);
-      if (color) box(kx + 3, ky + 3, kw - 6, kh - 6, kh / 2, "#FFFFFF");
-      write(text, kx + kw / 2, ky + kh / 2 + ks * 0.36, ks, color || INK, "center");
-    });
-    kx -= 10;
+  // 右上：営業時間と、色の見本。2段×2列
+  const oneMonth = data.title.endsWith("月"), kindName = k => k + (oneMonth ? "イベント" : ""); // 期間の文字は長いので、見本のほうを短くする
+  const keys = [["営業日｜" + (data.hours || POSTER_HOURS).replace("〜", "~"), null, 0, 0], [kindName("オンライン"), BLUE, 1, 0], [kindName("リアル"), RED, 1, 1]];
+  if (data.community) keys.push([kindName("コミュニティ限定"), POSTER_COLOR["コミュニティ限定"], 0, 1]);
+  const kh = tall ? 47 : 42, ks = !oneMonth ? 21 : tall ? 25 : 23, kgap = 13, ky = frame.y + (tall ? 34 : wide ? 16 : 18);
+  const kw = [0, 1].map(col => Math.max(...keys.filter(k => k[2] === col).map(k => widthOf(k[0], ks))) + (oneMonth ? 44 : 34));
+  const keyLeft = frame.x + frame.w - 20 - kw[1] - kgap - kw[0];
+  keys.forEach(([text, color, col, row]) => {
+    const x = col ? keyLeft + kw[0] + kgap : keyLeft, y = ky + row * (kh + kgap - 2);
+    box(x, y, kw[col], kh, kh / 2, color || YELLOW);
+    if (color) box(x + 2.5, y + 2.5, kw[col] - 5, kh - 5, kh / 2, "#FFFFFF");
+    write(text, x + kw[col] / 2, y + kh / 2 + ks * 0.36, ks, color || INK, "center");
   });
 
-  // 左上：ロゴ・「探究タウン」・月（週は期間）
-  const r = headH * 0.38, lx = frame.x + 20 + r;
-  if (icon) { c.save(); c.beginPath(); c.arc(lx, mid, r, 0, 7); c.clip(); c.drawImage(icon, lx - r, mid - r, r * 2, r * 2); c.restore(); }
-  const tx = lx + r + 18, label = "探究タウン イベントカレンダー", ys = wide ? 28 : 24, title = data.title.replace(/月$/, "");
-  const room = kx - tx - widthOf(data.year, ys) - 24;
-  let big = wide ? 84 : tall ? 92 : 80, ns = wide ? 26 : tall ? 25 : 22;
-  while (widthOf(label, ns) > kx - tx - 16) ns -= 0.5; // 右上の色の見本に重ならない大きさにする
-  while (widthOf(title, big) > room) big -= 1;
-  const base = mid + r * 0.94;
-  write(label, tx, mid - r * 0.52, ns, "#A95D17");
-  write(title, tx, base, big, INK);
-  write(data.year, tx + widthOf(title, big) + 12, base, ys, SUB);
+  // 左上：ロゴ・大きな月・季節の絵と年。その下に「探究タウン」
+  const r = tall ? 54 : wide ? 44 : 46, cy = ky + kh + (kgap - 2) / 2, lx = frame.x + 18 + r, tx = lx + r + 8;
+  if (icon) { c.save(); c.beginPath(); c.arc(lx, cy, r, 0, 7); c.clip(); c.drawImage(icon, lx - r, cy - r, r * 2, r * 2); c.restore(); }
+  const label = "探究タウン イベントカレンダー", ys = tall ? 23 : 21, title = oneMonth ? data.title.slice(0, -1) : data.title;
+  const yearW = widthOf(data.year, ys) + 9, side = oneMonth ? Math.max(yearW, r * 1.6) : yearW, room = keyLeft - tx - side - 22;
+  let big = tall ? 122 : 104;
+  while (widthOf(title, big, 900) > room) big -= 1;
+  const base = cy + (oneMonth ? big * 0.37 : big * 0.36), sideX = tx + widthOf(title, big, 900) + 8 + side / 2;
+  write(title, tx, base, big, INK, "left", 900);
+  [...data.year].forEach((n, i) => write(n, sideX + (i - 1.5) * (yearW / 4), oneMonth ? cy + r * 1.04 : base, ys, SUB, "center")); // 年は少し間をあけて書く
+  if (oneMonth) write(POSTER_SEASON[title - 1], sideX, cy + r * 0.3, r * 1.2, INK, "center");
+  if (wide) write(label, sideX + side / 2 + 28, base, 28, SUB);
+  else write(label, lx - r + 2, cy + r + (tall ? 38 : 30), tall ? 23 : 20, SUB);
 
   // 白い枠の中の、カレンダーの部分
   const card = { x: frame.x, y: frame.y + headH, w: frame.w, h: frame.h - headH };
-  c.save(); c.beginPath(); c.roundRect(frame.x, frame.y, frame.w, frame.h, 14); c.clip();
+  c.save(); c.beginPath(); c.roundRect(frame.x, frame.y, frame.w, frame.h, 6); c.clip();
 
-  // 1つの予定の中身。inline なら「19:00 題名」と続けて書き、そうでなければ「時間〜@場所」の行を題名の上に置く
+  // 1つの予定の中身：色の付いた【題名】と、その下に「20:00~@Discord」。inline なら「20:00【題名】」と続けて書く
   const agenda = data.week && !wide;                 // 週の正方形・縦長は1日1段。ほかはマス目
-  const gapOf = way => (agenda && !way.tight ? 8 : 5);
+  const gapOf = way => (way.tight || way.inline ? 4 : 9);
   const layout = (ev, w, size, way) => {
-    const time = startTime(ev), place = firstPlace(ev) ? "@" + firstPlace(ev) : "";
-    const ss = Math.round(size * 0.84), inner = w - size * 0.9;
-    const title = posterWrap((way.inline && time ? time + " " : "") + ev.title, inner, t => widthOf(t, size), way.lines);
-    let subs = [];
+    const time = startTime(ev), place = firstPlace(ev) ? "@" + firstPlace(ev).replace(/LIVE$/, "") : "";
+    const title = posterWrap((way.inline ? time : "") + `【${ev.title}】`, w, t => widthOf(t, size), way.lines);
+    let subs = [], ss = size * (agenda ? 0.84 : 0.96);
     if (!way.inline) {
-      const one = (time ? time + "〜" : "") + place;
-      subs = widthOf(one, ss) <= inner ? [one] : [time ? time + "〜" : "", posterWrap(place, inner, t => widthOf(t, ss), 1).lines[0]];
-      subs = subs.filter(Boolean);
+      const one = (time ? time + "~" : "") + place;
+      while (widthOf(one, ss) > w && ss > size * 0.78) ss -= 0.5;
+      subs = (widthOf(one, ss) <= w ? [one] : [time ? time + "~" : "", posterWrap(place, w, t => widthOf(t, ss), 1).lines[0]]).filter(Boolean);
     }
-    return { title, subs, ss, time, place, h: title.lines.length * size * 1.24 + subs.length * ss * 1.3 + size * 0.36 };
+    return { title, subs, ss, time, place, h: title.lines.length * size * 1.2 + subs.length * ss * 1.2 };
   };
   const stack = (list, w, size, way) => { // 1日分の高さ
     const items = list.map(ev => layout(ev, w, size, way));
@@ -4023,18 +4020,15 @@ function drawPoster(shape, data, icon) {
       const it = layout(list[i], w, size, way), last = i === list.length - 1;
       if (y + it.h + (last ? 0 : size * 1.3) > bottom + 1) { write(`ほか${list.length - i}件`, x + 4, Math.min(y + size, bottom - 2), size * 0.9, SUB); return; }
       const color = POSTER_COLOR[list[i].style] || POSTER_COLOR["コミュニティ限定"];
-      box(x, y, w, it.h, 8, tint(color));
-      box(x, y, 5, it.h, 2, color);
-      let ty = y + size * 0.16;
-      const tx = x + size * 0.6;
-      it.subs.forEach(sub => { write(sub, tx, ty + it.ss, it.ss, color); ty += it.ss * 1.3; });
+      let ty = y;
       it.title.lines.forEach((text, n) => {
-        write(text, tx, ty + size, size, INK);
-        if (!n && way.inline && it.time) write(it.time, tx, ty + size, size, color); // 時刻だけ色を付ける
+        write(text, text[0] === "【" ? x - size * 0.45 : x, ty + size * 0.95, size, color); // 「【」の左の空きを詰めて、下の行とそろえる
+        if (!n && way.inline && it.time) write(it.time, x, ty + size * 0.95, size, INK);
         // 1日1段の画像で、右に余りがあれば場所も書く
-        if (agenda && way.inline && it.title.lines.length === 1 && widthOf(text, size) + widthOf(it.place, it.ss) + size * 2 < w) write(it.place, x + w - size * 0.5, ty + size, it.ss, SUB, "right");
-        ty += size * 1.24;
+        if (agenda && way.inline && it.title.lines.length === 1 && widthOf(text, size) + widthOf(it.place, it.ss) + size * 2 < w) write(it.place, x + w, ty + size * 0.95, it.ss, INK, "right");
+        ty += size * 1.2;
       });
+      it.subs.forEach(sub => { write(sub, x, ty + it.ss * 0.95, it.ss, INK); ty += it.ss * 1.2; });
       y += it.h + gapOf(way);
     }
   };
@@ -4050,14 +4044,14 @@ function drawPoster(shape, data, icon) {
   };
   const shopOf = list => list.find(ev => ev.style === "営業日") || list.find(ev => ev.style === "休業日");
   const eventsOf = list => list.filter(ev => !isShopDay(ev));
-  const dayColor = dow => (dow === 5 ? BLUE : dow === 6 ? RED : INK);
+  const dayColor = dow => (dow === 5 ? BLUE : dow === 6 ? RED : "#6B6B6B");
   const badge = (text, x, y, size, open) => { // 「営業日」「休業日」の印。返すのは幅
     const w = widthOf(text, size) + size * 0.9;
     box(x, y, w, size * 1.5, size * 0.75, open ? YELLOW : GRAY);
-    write(text, x + size * 0.45, y + size * 1.11, size, open ? INK : "#FFFFFF");
+    write(text, x + size * 0.45, y + size * 1.11, size, INK);
     return w;
   };
-  const line = (x1, y1, x2, y2) => { c.strokeStyle = LINE; c.lineWidth = 2; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
+  const line = (x1, y1, x2, y2) => { c.strokeStyle = LINE; c.lineWidth = 3; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
 
   if (agenda) {
     const left = 140, w = card.w - left - 24;
@@ -4074,7 +4068,7 @@ function drawPoster(shape, data, icon) {
     data.days.forEach((d, i) => {
       const h = plan.heights[i], mid = y + h / 2, events = eventsOf(d.list), shop = shopOf(d.list);
       if (i) line(card.x, y, card.x + card.w, y);
-      write(String(+d.day.slice(8)), card.x + 56, mid + 17, 48, dayColor(d.dow), "center");
+      write(String(+d.day.slice(8)), card.x + 48, mid + 16, 44, dayColor(d.dow), "center");
       c.beginPath(); c.arc(card.x + 106, mid, 17, 0, 7); c.fillStyle = d.dow === 5 ? BLUE : d.dow === 6 ? RED : YELLOW; c.fill();
       write("月火水木金土日"[d.dow], card.x + 106, mid + 7, 20, d.dow > 4 ? "#FFFFFF" : INK, "center");
       const used = Math.min(h - padOf(plan.way) * 2, shopH(d, plan.way) + stack(events, w, plan.size, plan.way).h - gapOf(plan.way));
@@ -4088,38 +4082,37 @@ function drawPoster(shape, data, icon) {
       y += h;
     });
   } else {
-    const cw = card.w / 7, dowH = wide ? 52 : 46, pad = wide ? 10 : 6, ds = wide ? 32 : 27, dateH = ds * 1.4;
+    const cw = card.w / 7, dowH = tall ? 92 : wide ? 72 : 66, dr = tall ? 31 : wide ? 27 : 25, pad = wide ? 12 : 8, ds = wide ? 32 : 29, dateH = ds * (tall ? 1.55 : 1.25);
     const rows = [], colOf = d => (data.week ? data.days.indexOf(d) : calCol(d.day)); // 週は最初の日を左端に、月は画面と同じ並びに
     data.days.forEach(d => { if (!rows.length || (!data.week && calCol(d.day) === 0)) rows.push([]); rows[rows.length - 1].push(d); });
     const plan = choose(data.week ? [
       { max: 32, min: 22, lines: 5, whole: true }, { max: 26, min: 18, lines: 3 }, { max: 22, min: 17, lines: 2, inline: true },
     ] : [
-      { max: wide ? 30 : 26, min: wide ? 22 : 20, lines: 5, whole: true, inline: true }, { max: wide ? 22 : 20, min: 18, lines: 3, inline: true }, { max: 20, min: 16, lines: 2, inline: true },
+      { max: wide ? 27 : 20, min: 17, lines: 5, whole: true }, { max: 18, min: 15, lines: 5, whole: true, tight: true }, { max: 19, min: 16, lines: 2 }, { max: 18, min: 15, lines: 2, inline: true },
     ], (size, way) => {
       let cut = false;
       const needs = rows.map(row => Math.max(...row.map(d => {
         const s = stack(eventsOf(d.list), cw - pad * 2, size, way);
         cut = cut || s.cut;
-        return dateH + s.h + pad * 2;
+        return dateH + Math.max(0, s.h - gapOf(way)) + pad * 1.5;
       })));
       return { needs, cut };
     }, card.h - dowH);
     (data.week ? data.days.map(d => d.dow) : calSunday ? [6, 0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6]).forEach((i, col) => {
-      const cx = card.x + cw * (col + 0.5), cy = card.y + dowH / 2 + 2;
-      c.beginPath(); c.arc(cx, cy, 18, 0, 7); c.fillStyle = i === 5 ? BLUE : i === 6 ? RED : YELLOW; c.fill();
-      write("月火水木金土日"[i], cx, cy + 8, 22, i > 4 ? "#FFFFFF" : INK, "center");
+      const cx = card.x + cw * (col + 0.5), cy = card.y + dowH / 2 - 4;
+      c.beginPath(); c.arc(cx, cy, dr, 0, 7); c.fillStyle = i === 5 ? BLUE : i === 6 ? RED : YELLOW; c.fill();
+      write("月火水木金土日"[i], cx, cy + dr * 0.34, dr * 0.95, i > 4 ? "#FFFFFF" : INK, "center");
     });
     let y = card.y + dowH;
     rows.forEach((row, r) => {
       const h = plan.heights[r];
-      for (let i = 0; i < 7; i++) if (!row.some(d => colOf(d) === i && !d.other)) { c.fillStyle = "#FBF7EC"; c.fillRect(card.x + cw * i, y, cw, h); }
-      line(card.x, y, card.x + card.w, y);
+      if (r) line(card.x, y, card.x + card.w, y);
       for (let i = 1; i < 7; i++) line(card.x + cw * i, y, card.x + cw * i, y + h);
       row.forEach(d => {
-        const x = card.x + cw * colOf(d) + pad, num = !data.week && d.day.endsWith("-01") && (d.other || !data.title.endsWith("月")) ? `${+d.day.slice(5, 7)}/1` : String(+d.day.slice(8)), shop = shopOf(d.list);
+        const x = card.x + cw * colOf(d) + pad, num = !data.week && d.day.endsWith("-01") && !oneMonth ? `${+d.day.slice(5, 7)}/1` : String(+d.day.slice(8)), shop = shopOf(d.list);
         write(num, x + 2, y + pad + ds * 0.92, ds, dayColor(d.dow));
-        if (shop) badge(shop.style, x + 2 + widthOf(num, ds) + 8, y + pad + ds * 0.14, wide ? 20 : 17, shop.style === "営業日");
-        drawStack(eventsOf(d.list), x, y + pad + dateH, cw - pad * 2, y + h - pad, plan.size, plan.way);
+        if (shop) badge(shop.style, x + 2 + widthOf(num, ds) + (wide ? 16 : 10), y + pad - 1, wide ? 22 : 20, shop.style === "営業日");
+        drawStack(eventsOf(d.list), x, y + pad + dateH, cw - pad * 2, y + h - pad * 0.5, plan.size, plan.way);
       });
       y += h;
     });
@@ -4129,6 +4122,18 @@ function drawPoster(shape, data, icon) {
   return canvas;
 }
 
+// 画像用の太い文字を読み込む（ふだんの画面を遅くしないよう、画像を作るときに1回だけ）
+let posterFont = null;
+function loadPosterFont() {
+  return posterFont = posterFont || new Promise(done => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = "https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@800;900&display=swap";
+    link.onload = done;
+    link.onerror = () => { posterFont = null; link.remove(); done(); }; // 読めなければ、画面と同じ文字で描く
+    document.head.append(link);
+  });
+}
 function openCalImage() {
   document.getElementById("calImgTitle").textContent = calView === "week" ? "1週間のカレンダーを画像にする" : "1か月のカレンダーを画像にする";
   document.getElementById("calImgPopup").scrollTop = 0;
@@ -4158,9 +4163,10 @@ async function makeCalImage() {
     const icon = new Image();
     icon.src = "images/qtan-icon.png";
     // 画像の中だけに出る文字も、丸い文字で描けるように先に読み込む（読めなければ端末の文字で描く）
-    const words = [...new Set(data.events.map(ev => ev.title + ev.place).join("") + POSTER_NOTE + "0123456789:/@〜…月火水木金土日年件ほか探究タウン横丁営業休業日イベントカレンダーコミュニティ限定オンラインリアル")].join("");
+    await Promise.race([loadPosterFont(), new Promise(done => setTimeout(done, 4000))]);
+    const words = [...new Set(data.events.map(ev => ev.title + ev.place).join("") + POSTER_NOTE + "0123456789:/@~〜…｜【】月火水木金土日年件ほか探究タウン横丁営業休業日イベントカレンダーコミュニティ限定オンラインリアル")].join("");
     const wait = new Promise(done => setTimeout(done, 5000));
-    await Promise.race([Promise.all([document.fonts.load(`700 24px 'Zen Maru Gothic'`, words), icon.decode()].map(p => p.catch(() => {}))), wait]);
+    await Promise.race([Promise.all([document.fonts.load("800 24px 'M PLUS Rounded 1c'", words), document.fonts.load("900 24px 'M PLUS Rounded 1c'", "0123456789/〜"), document.fonts.load("700 24px 'Zen Maru Gothic'", words), icon.decode()].map(p => p.catch(() => {}))), wait]);
     if (job !== posterJob) return;
     const canvas = drawPoster(posterShape, data, icon.naturalWidth ? icon : null);
     const blob = await new Promise(done => canvas.toBlob(done, "image/png"));

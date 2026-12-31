@@ -721,13 +721,13 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     // 「コミュニティ限定の予定も入れる」を外したら、コミュニティ限定（色が決まっていないものも）は入れない
     assert.deepStrictEqual(titles(w.posterData(false)), ['営業日', '公開']);
     const m = make('month').posterData(true);
-    // 月は週の頭から。前後の月の日も出し（other）、予定を受け取っていない日（11/30）は入れない
-    assert.deepStrictEqual([m.title, m.year, m.days.length, m.days[0].day, m.days.filter(d => d.other).length, m.hours, titles(m).includes('公開')], ['12月', '2026', 34, '2026-12-01', 3, '13:00〜18:00', true]);
-    // 開いたときは1日から。自分でスクロールしたあとは、同じ週の前の月の日も入れる
+    // 月の画像は、その月の日だけ（前後の月は空のマス）
+    assert.deepStrictEqual([m.title, m.year, m.days.length, m.days[0].day, m.hours, titles(m).includes('公開')], ['12月', '2026', 31, '2026-12-01', '13:00〜18:00', false]);
+    // 自分でスクロールしたあとでも、月の頭にいれば1日から
     const first = lead => make('month', '2026-12-28', lead).posterData(true).days[0].day;
-    assert.deepStrictEqual([first(false), first(true)], ['2027-01-01', '2026-12-28']);
+    assert.deepStrictEqual([first(false), first(true)], ['2027-01-01', '2027-01-01']);
     const mid = make('month', '2026-12-14').posterData(true);
-    assert.deepStrictEqual([mid.title, mid.days.length, mid.days.some(d => d.other)], ['12/14〜1/17', 35, false]);
+    assert.deepStrictEqual([mid.title, mid.days.length], ['12/14〜1/17', 35]);
     const wrap = (t, width, max) => w.posterWrap(t, width, x => [...x].length, max);
     assert.deepStrictEqual(wrap('もくもく作業会', 4, 3), { lines: ['もくもく', '作業会'], cut: false });
     assert.deepStrictEqual(wrap('探究会 vol.12', 7, 3).lines, ['探究会', 'vol.12']);
