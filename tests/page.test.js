@@ -61,7 +61,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
 {
   const group = fs.readFileSync(__dirname + '/../group.html', 'utf8');
   const tools = fs.readFileSync(__dirname + '/../tools.js', 'utf8');   // ツールのページの共通の部品
-  const menu = ['id="refreshBtn"', 'id="themeToggle"', 'id="logoutBtn"', 'id="groupLink" href="group.html"', 'id="hostLink" href="host.html"', 'id="questionLink" href="question.html"', 'id="commonLink" href="common.html"', 'id="scheduleLink" href="schedule.html"', 'id="quizLink" href="quiz.html"', 'id="staffLink"'].map((x) => html.indexOf(x));
+  const menu = ['id="refreshBtn"', 'id="themeToggle"', 'id="logoutBtn"', 'id="groupLink" href="group.html"', 'id="hostLink" href="host.html"', 'id="questionLink" href="question.html"', 'id="commonLink" href="common.html"', 'id="scheduleLink" href="schedule.html"', 'id="quizLink" href="quiz.html"', 'id="linksLink" href="links.html"', 'id="staffLink"'].map((x) => html.indexOf(x));
   assert.ok(menu.every((x, i) => x > (menu[i - 1] || 0)));   // 設定 → ツール → 運営用
   assert.ok(group.includes('connect-src https://script.google.com https://*.googleusercontent.com https://aplyuvydodtifivlmcio.supabase.co;'));
   for (const name of ['APPS_SCRIPT_URL', 'LOGIN_API']) {   // index.html と同じ相手に聞く
@@ -146,7 +146,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   assert.deepStrictEqual(tools, inApp);
   for (const [, , href] of tools) {
     const page = read(href);
-    assert.ok(page.includes('<link rel="stylesheet" href="header.css?v=1">') && page.includes('<body>\n<script src="header.js?v=1"></script>'), href);
+    assert.ok(page.includes('<link rel="stylesheet" href="header.css?v=2">') && page.includes('<body>\n<script src="header.js?v=2"></script>'), href);
     assert.ok(!page.includes('← 探究タウンアプリにもどる'), href);
   }
   assert.ok(!/innerHTML|\bpass|discordLogin/i.test(head));
@@ -154,6 +154,15 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   const at = html.indexOf('id="nearBtn"');
   assert.ok(at > html.indexOf('<div class="controls">') && at < html.indexOf('id="viewCard"') && !/近い人/.test(head));
   console.log('header.js: OK');
+}
+
+// リンク集：http/https のリンクだけを、文字として（innerHTML を使わず）出す。リンクをページに直接書かない
+{
+  const page = fs.readFileSync(__dirname + '/../links.html', 'utf8');
+  assert.ok(!/innerHTML|fetch\(/.test(page) && page.includes("rel = 'noopener noreferrer'") && page.includes("ask({ page: 'links' })"));
+  const safe = new Function(page.match(/function safeUrl\([\s\S]*?\n  \}/)[0] + '; return safeUrl;')();
+  assert.deepStrictEqual(['https://a.jp/x?y=1', 'http://a.jp/', 'javascript:alert(1)', 'data:text/html,x', '/x', ''].map(safe), ['https://a.jp/x?y=1', 'http://a.jp/', '', '', '', '']);
+  console.log('links.html: OK');
 }
 
 // 探究が近い人・クイズ・日程合わせ
@@ -272,7 +281,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
 {
   const read = (f) => fs.readFileSync(__dirname + '/../' + f, 'utf8'), tools = read('tools.js');
   const askers = fs.readdirSync(__dirname + '/..').filter((f) => /\.html$/.test(f) && /tools\.js/.test(read(f)) && /\bask\(|loadMemberNames\(/.test(read(f)));
-  assert.deepStrictEqual(askers.sort(), ['common.html', 'group.html', 'quiz.html', 'schedule.html']);
+  assert.deepStrictEqual(askers.sort(), ['common.html', 'group.html', 'links.html', 'quiz.html', 'schedule.html']);
   for (const f of askers) {
     assert.ok(/tellFailure\(/.test(read(f)), f);
     assert.ok(!/wrong_passphrase|login_expired|入り直/.test(read(f)), f + ' に、別の案内が書いてある');
@@ -318,8 +327,8 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   assert.ok(csp(common).includes('connect-src https://script.google.com https://*.googleusercontent.com https://aplyuvydodtifivlmcio.supabase.co;'));
   assert.ok(!/innerHTML|\bask\(|fetch\(|localStorage\.set/.test(question + common) && !/remember\(/.test(question + common));
   // 部品を変えたとき、古い tools.js が端末に残っていても混ざらないよう、全部のページで同じ番号を付ける
-  const vers = ['group.html', 'host.html', 'question.html', 'common.html', 'quiz.html', 'schedule.html'].flatMap((f) => [...read(f).matchAll(/tools\.(?:js|css)\?v=(\d+)/g)].map((m) => m[1]));
-  assert.deepStrictEqual([vers.length, new Set(vers).size], [12, 1]);
+  const vers = ['group.html', 'host.html', 'question.html', 'common.html', 'quiz.html', 'schedule.html', 'links.html'].flatMap((f) => [...read(f).matchAll(/tools\.(?:js|css)\?v=(\d+)/g)].map((m) => m[1]));
+  assert.deepStrictEqual([vers.length, new Set(vers).size], [14, 1]);
 
   const q = new Function(shuffle + question.slice(question.indexOf('  const LENSES = '), question.indexOf('  const used = ')) + 'return { LENSES, takeThree, fillWord };')();
   assert.ok(q.LENSES.length === 12 && q.LENSES.every(([, t]) => t.split('○○').length === 2));
@@ -420,7 +429,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   assert.deepStrictEqual([ok.unlocked, ok.shown, ok.saved.pass, ok.error, ok.home], [true, rows, 'あいことば', '', true]);
   // 合言葉は URL に付けず、本文で送る
   assert.deepStrictEqual(ok.sent, ['https://example.com', 'POST', String(new URLSearchParams({ page: 'members', pass: 'あいことば' }))]);
-  for (const f of ['index.html', 'group.html', 'host.html', 'question.html', 'common.html', 'quiz.html', 'schedule.html', 'tools.js', 'staff.html']) {
+  for (const f of ['index.html', 'group.html', 'host.html', 'question.html', 'common.html', 'quiz.html', 'schedule.html', 'links.html', 'tools.js', 'staff.html']) {
     const page = fs.readFileSync(__dirname + '/../' + f, 'utf8');
     assert.ok(!/[?&]pass=/.test(page) && !/APPS_SCRIPT_URL\s*(\+|\})/.test(page), f + ' が合言葉を URL に付けている');
   }
