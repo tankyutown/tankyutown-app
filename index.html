@@ -677,7 +677,12 @@ body {
 .menu-list { position: absolute; top: calc(100% + 6px); right: 0; min-width: 200px; max-height: calc(100dvh - 72px); overflow-y: auto; padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,0.15); }
 .menu-item { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; font: inherit; font-size: 14px; text-align: left; text-decoration: none; color: var(--text); background: none; border: none; border-radius: 10px; cursor: pointer; }
 .menu-item:hover { background: var(--accent-light); }
-.menu-item[hidden] { display: none; } /* 「ログアウト」は、Discord でログインした人だけに出す */
+.menu-item[hidden] { display: none; } /* アカウントは、Discord でログインした人だけに出す */
+.menu-account { min-height: 60px; margin-bottom: 6px; background: var(--accent-light); }
+.menu-account .avatar { flex-shrink: 0; width: 40px; height: 40px; font-size: 13px; }
+.menu-account > span { min-width: 0; max-width: 200px; }
+.menu-account b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-account small { font-size: 11px; color: var(--text-muted); }
 .menu-btn:focus-visible, .menu-item:focus-visible { outline: 3px solid var(--blue); outline-offset: 1px; }
 .menu-sep { margin: 6px 8px; border: none; border-top: 1px solid var(--border); }
 .menu-staff { color: var(--text-muted); }
@@ -887,9 +892,19 @@ body { background: linear-gradient(var(--accent-light), var(--bg) 340px) no-repe
 .section-btn[aria-pressed="true"] { background: var(--yellow); color: var(--on-yellow); }
 .section-btn:focus-visible, .ev-kind:focus-visible, .ev-card:focus-visible, .ev-back:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 .ev-view { display: none; padding: 1.25rem 2rem 3rem; }
-body.events-mode .controls, body.events-mode .view, body.home-mode .controls, body.home-mode .view { display: none !important; } /* スマホのマップ（#viewMap）の指定より優先する */
+body.events-mode .controls, body.events-mode .view, body.home-mode .controls, body.home-mode .view, body.account-mode .controls, body.account-mode .view { display: none !important; } /* スマホのマップ（#viewMap）の指定より優先する */
 body.events-mode .ev-view { display: block; }
-body.events-mode, body.home-mode { height: auto !important; }
+body.events-mode, body.home-mode, body.account-mode { height: auto !important; }
+/* ---- アカウント画面（Discord でログインした人だけ） ---- */
+.account-view { display: none; max-width: 560px; margin: 0 auto; padding: 1.25rem 1rem 3rem; gap: 14px; }
+body.account-mode .account-view { display: grid; grid-template-columns: minmax(0, 1fr); }
+.account-me { display: flex; align-items: center; gap: 16px; }
+.account-me .avatar { flex-shrink: 0; width: 72px; height: 72px; font-size: 22px; }
+.account-me > div:last-child { min-width: 0; overflow-wrap: anywhere; }
+.account-name { font: 700 20px/1.4 var(--font-main); }
+.account-sub { font-size: 13px; line-height: 1.7; color: var(--text-muted); }
+.account-view .home-card p { margin-top: 8px; font-size: 13px; line-height: 1.8; color: var(--text-muted); }
+.account-view .home-more[hidden] { display: none; }
 /* ---- トップ（今日のタウンニュース・今日のイベント）。広い画面では横に2つ、スマホでは縦に並べる ---- */
 .home-view { display: none; max-width: 1080px; margin: 0 auto; padding: 1.25rem 2rem 3rem; gap: 16px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
 body.home-mode .home-view { display: grid; }
@@ -1193,9 +1208,10 @@ body.home-mode .home-view { display: grid; }
     <div class="menu" id="menu">
       <button type="button" class="menu-btn" id="menuBtn" onclick="toggleMenu()" aria-label="メニュー" aria-expanded="false" aria-controls="menuList"><span></span><span></span><span></span></button>
       <div class="menu-list" id="menuList" hidden>
+        <!-- Discord でログインした人だけに出す（ほかのページのメニューでは header.js が出す） -->
+        <button type="button" class="menu-item menu-account" id="accountBtn" onclick="toggleMenu(false);openSection('account')" hidden></button>
         <button type="button" class="menu-item" id="refreshBtn" onclick="toggleMenu(false);clearCacheAndReload()"><span aria-hidden="true">🔄</span>最新の情報に更新</button>
         <button type="button" class="menu-item" id="themeToggle" onclick="toggleMenu(false);toggleTheme()"><span aria-hidden="true">🌙</span>ダークモード</button>
-        <button type="button" class="menu-item" id="logoutBtn" onclick="logout()" hidden><span aria-hidden="true">🚪</span>ログアウト</button>
         <hr class="menu-sep">
         <!-- 並びは「設定 → ツール → 運営用」。便利ツールを足すときは、ここと header.js（ほかのページのメニュー）の両方に並べる -->
         <a class="menu-item" id="groupLink" href="group.html"><span aria-hidden="true">🎲</span>グループ分け</a>
@@ -1313,6 +1329,27 @@ body.home-mode .home-view { display: grid; }
   </section>
 </div>
 
+<!-- アカウント画面：右上のメニューのいちばん上から開く。中身は renderAccount が入れる -->
+<div class="account-view" id="viewAccount">
+  <section class="home-card" aria-label="ログイン情報">
+    <div class="account-me" id="accountMe"></div>
+    <p id="accountUntil"></p>
+    <p id="accountNote" role="status" hidden></p>
+    <button type="button" class="home-more" id="accountProfile" hidden>👤 自分のプロフィールを見る</button>
+    <a class="home-more" id="accountRoom" target="_blank" rel="noopener" hidden>💬 自分のメンバールームへ</a>
+  </section>
+  <section class="home-card" id="accountIntro" aria-labelledby="accountIntroHead" hidden>
+    <h2 class="home-head" id="accountIntroHead">✏️ 自己紹介を編集する</h2>
+    <p id="accountIntroNote"></p>
+    <a class="home-more" id="accountIntroLink" target="_blank" rel="noopener">Discordの自己紹介をひらく</a>
+  </section>
+  <section class="home-card" aria-labelledby="accountSetHead">
+    <h2 class="home-head" id="accountSetHead">⚙️ 設定</h2>
+    <button type="button" class="home-more" id="accountTheme" onclick="toggleTheme()"></button>
+    <button type="button" class="home-more" id="logoutBtn" onclick="logout()">🚪 ログアウト</button>
+  </section>
+</div>
+
 <div class="ev-view" id="evWrap">
   <div class="ev-bar">
   <div class="tab-bar ev-modes" role="group" aria-label="イベントの見かた">
@@ -1412,7 +1449,7 @@ body.home-mode .home-view { display: grid; }
 // ※ 項目を足すときは、GAS（tankyutown/tankyutown の gas/member_directory.gs）の PUBLIC_COLUMNS にも足す（GASが渡す列だけが届く）
 const FIELD_MAP = {
   "入会日":   "joined",
-  "会員番号": "memberNo",   // 入会順の並び替えに使う（画面には出さない）
+  "会員番号": "memberNo",   // 入会順の並び替えに使う（画面には出さない。出すのは、アカウント画面の本人の番号だけ）
   "読み仮名": "yomi",       // 探究ネーム順の並び替えに使う（画面には出さない）
   "名前":     "name",
   "探究ネーム": "tanq",
@@ -1530,6 +1567,7 @@ async function requestMembers(pass) {
 // 端末に覚えるのは、窓口が出した証明だけ：session（30日。access を出し直すときに使う）と access（1時間。GAS に送る）
 const LOGIN_KEY = "discordLogin";
 const LOGIN_PENDING_KEY = "discordLoginPending"; // ログインの途中だけ使う控え（state と verifier）
+const ACCOUNT_KEY = "loginAccount"; // メニューに出す、ログインした本人の探究ネームと写真（header.js も読む）
 const LOGIN_PENDING_MS = 10 * 60 * 1000;
 const LOGIN_MESSAGES = {
   cancelled: "ログインをやめました。もう一度試すときは、下のボタンを押してください。",
@@ -1612,6 +1650,7 @@ async function finishLogin(back) {
     got = { error: "unavailable" };
   }
   if (!got.session || !got.access) { showLoginGate(got.error || "unavailable"); return false; }
+  localStorage.removeItem(ACCOUNT_KEY); // 前にログインした人の名前を出さない
   localStorage.removeItem(PASS_STORAGE_KEY); // ここからは合言葉を使わないので、端末に残さない
   localStorage.setItem(LOGIN_KEY, JSON.stringify(got));
   document.documentElement.classList.remove("locked");
@@ -1654,7 +1693,7 @@ function canAskMember() {
 
 // 端末に残したログイン・合言葉・メンバーの情報を消す
 function forgetMember() {
-  [LOGIN_KEY, LOGIN_PENDING_KEY, PASS_STORAGE_KEY, MEMBER_CACHE_KEY, CAL_CACHE_KEY, NEWS_CACHE_KEY, MAP_CACHE_KEY, OOO_SELF_KEY, "pollName"].forEach(k => localStorage.removeItem(k));
+  [LOGIN_KEY, LOGIN_PENDING_KEY, ACCOUNT_KEY, PASS_STORAGE_KEY, MEMBER_CACHE_KEY, CAL_CACHE_KEY, NEWS_CACHE_KEY, MAP_CACHE_KEY, OOO_SELF_KEY, "pollName"].forEach(k => localStorage.removeItem(k));
   sessionStorage.clear(); // ツールに入れた名前など（このタブの中だけの記憶）
 }
 function logout() {
@@ -1750,7 +1789,7 @@ document.getElementById("passToggle").onclick = () => {
 
 async function fetchData() {
   const login = readLogin();
-  document.getElementById("logoutBtn").hidden = !login;
+  renderAccountButton();
   if (login && login.sessionUntil <= Date.now() / 1000) { lostAccess("login_expired"); return; } // 期限切れ。覚えている一覧も見せない
   if (!canAskMember()) {
     const msg = sessionStorage.getItem("passGateMessage") || "";
@@ -1842,6 +1881,7 @@ function processMemberRows(rows) {
   buildTagFilters();
   applyFilters();
   renderHomeBirthdays();
+  if (currentSection === "account") renderAccount(); // 一覧が届くと「自分のプロフィールを見る」を出せる
   setHeaderCount("members", allMembers.length + "名");
 }
  
@@ -2947,6 +2987,7 @@ function closePopup() {
 // スマホの「戻る」（ブラウザの戻る）でポップアップを閉じる
 window.addEventListener("popstate", () => {
   const st = history.state || {};
+  if (currentSection === "account" && !st.account && !st.popup) openSection(accountFrom);
   if (!st.qr) document.getElementById("showView").classList.remove("show");
   if (!st.popup) document.getElementById("overlay").classList.remove("show");
   if (!st.evItem) document.getElementById("evOverlay").classList.remove("show");
@@ -3007,7 +3048,7 @@ let eventKinds = null;  // 受け取った種類の一覧。まだなら null
 let shownKind = "";     // 開いている種類の名前。空なら、種類のカードを並べている
 let kindScroll = 0;     // 種類のカードに戻ったとき、前の位置に戻すため
 let kindsCount = "";    // 種類から見るときの、右上の回数
-const headerCounts = { home: "", members: "読み込み中…", events: "" };
+const headerCounts = { home: "", members: "読み込み中…", events: "", account: "" };
 
 function setHeaderCount(section, text) {
   headerCounts[section] = text;
@@ -3015,7 +3056,12 @@ function setHeaderCount(section, text) {
 }
 function openSection(name) {
   const again = name === currentSection;
+  if (name === "account" && !again) {
+    accountFrom = currentSection;
+    try { history.pushState({ account: true }, ""); } catch (e) { /* 使えないブラウザでは何もしない */ }
+  } else if (name !== "account" && history.state && history.state.account) history.replaceState(null, ""); // ほかの画面へ移ったら、「戻る」でアカウント画面を閉じる印を消す
   currentSection = name;
+  document.body.classList.toggle("account-mode", name === "account");
   document.body.classList.toggle("events-mode", name === "events");
   document.body.classList.toggle("home-mode", name === "home");
   document.getElementById("secHome").setAttribute("aria-pressed", String(name === "home"));
@@ -3029,6 +3075,9 @@ function openSection(name) {
     if (evMode === "kinds") setHeaderCount("events", kindsCount);
   } else if (name === "home") {
     showHome();
+  } else if (name === "account") {
+    renderAccount();
+    loadAccount();
   } else {
     // マップを開いたまま隠れていたときのために、大きさを測り直す
     if (document.getElementById("viewMap").classList.contains("active")) switchTab("map");
@@ -3192,6 +3241,81 @@ function closeEvent() {
   if (!overlay.classList.contains("show")) return;
   overlay.classList.remove("show");
   if (history.state && history.state.evItem) history.back();
+}
+
+// ============================================================
+// アカウント画面：Discord でログインした本人の情報と、自己紹介の編集・設定
+// 中身は GAS（tankyutown/tankyutown の gas/member_directory.gs の page=me）から、開くたびに受け取る。合言葉で入った人は、だれか分からないので出さない
+// 端末に覚えるのは、メニューに出す探究ネームと写真だけ（ACCOUNT_KEY。ログアウトで消す）
+// ============================================================
+let account = null;         // 受け取った本人の情報。まだなら null
+let accountFailed = false;  // 受け取れなかったか
+let accountLoading = false;
+let accountFrom = "home";   // 「戻る」で帰る画面
+
+async function loadAccount() {
+  if (accountLoading || !canAskMember() || !readLogin()) return;
+  accountLoading = true;
+  accountFailed = false;
+  let data = null;
+  try { data = await askMember({ page: "me" }); } catch (e) { /* つながらない。下で知らせる */ }
+  accountLoading = false;
+  if (!readLogin()) return; // 待っているあいだにログアウトした
+  if (data && lostAccess(data.error)) return;
+  if (!data || data.error) {
+    accountFailed = true;
+  } else {
+    account = { ...data, photo: convertDriveUrl(data.photo) };
+    try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify({ name: account.name, photo: account.photo })); } catch (e) { /* 覚えられなくても使える */ }
+    renderAccountButton();
+  }
+  renderAccount();
+}
+function keptAccount() {
+  try { return JSON.parse(localStorage.getItem(ACCOUNT_KEY)) || {}; } catch (e) { return {}; }
+}
+function accountAvatar(who) { return makeAvatar({ name: who.name || "👤", photo: who.photo }); }
+
+function renderAccountButton() {
+  const b = document.getElementById("accountBtn"), who = keptAccount();
+  b.hidden = !readLogin();
+  const text = evEl("span", "", "");
+  text.append(evEl("b", "", who.name || "アカウント"), evEl("small", "", "Discordでログイン中"));
+  b.replaceChildren(accountAvatar(who), text);
+}
+
+function renderAccount() {
+  const login = readLogin(), by = id => document.getElementById(id);
+  if (!login) return;
+  const me = account || keptAccount();
+  const text = evEl("div", "", "");
+  text.append(evEl("div", "account-name", me.name || "アカウント"));
+  if (me.memberNo) text.append(evEl("div", "account-sub", "会員番号 " + me.memberNo));
+  text.append(evEl("div", "account-sub", "✅ Discordでログイン中"));
+  by("accountMe").replaceChildren(accountAvatar(me), text);
+  const until = new Date(login.sessionUntil * 1000);
+  by("accountUntil").textContent = `ログインの期限：${until.getFullYear()}年${until.getMonth() + 1}月${until.getDate()}日（すぎたら、もう一度ログインしてください）`;
+  const note = accountFailed ? "いまは、くわしい情報を読み込めませんでした。少し待ってから、開き直してください。"
+    : !account ? "読み込んでいます…"
+    : account.listed ? "" : "探究者DBに登録が無いため、プロフィールなどは出ません。";
+  by("accountNote").textContent = note;
+  by("accountNote").hidden = !note;
+
+  const mine = account && account.memberNo ? allMembers.find(m => String(m.memberNo) === account.memberNo) : null;
+  by("accountProfile").hidden = !mine;
+  by("accountProfile").onclick = () => openPopup(mine);
+  const room = account ? roomUrl(account.room) : "";
+  by("accountRoom").hidden = !room;
+  if (room) by("accountRoom").href = room;
+
+  by("accountIntro").hidden = !account || !account.listed;
+  const intro = account ? roomUrl(account.intro) : "";
+  by("accountIntroLink").hidden = !intro;
+  if (intro) by("accountIntroLink").href = intro;
+  by("accountIntroNote").textContent = intro
+    ? "自分の投稿がひらきます。スマホは投稿を長押し、パソコンは投稿にカーソルを合わせて、「編集」をえらんでください。Discordで直しても、このアプリの表示は自動では変わりません。アプリのほうも直したいときは、運営に声をかけてください。"
+    : account && !account.introReady ? "自己紹介へのリンクは、いま準備中です。"
+    : "自己紹介の投稿が見つかりませんでした。直したいときは、運営に声をかけてください。";
 }
 
 // ============================================================
@@ -4380,6 +4504,7 @@ function clearCacheAndReload() {
   newsFresh = false;
   if (currentSection === "home") showHome();
   if (currentSection === "events") { if (evMode === "calendar") loadCalendar(); else loadEvents(); }
+  if (currentSection === "account") loadAccount();
   fetchData();
 }
 
@@ -4391,7 +4516,9 @@ function getSystemTheme() {
 function updateThemeLabel(theme) {
   const dark = theme === "dark";
   document.getElementById("themeColor").content = dark ? "#2A2200" : "#FFFFFF"; // アプリのように開いたときの、画面のいちばん上の色（ヘッダーと同じ）
-  document.getElementById("themeToggle").innerHTML = `<span aria-hidden="true">${dark ? "☀️" : "🌙"}</span>${dark ? "ライトモード" : "ダークモード"}`;
+  const label = `<span aria-hidden="true">${dark ? "☀️" : "🌙"}</span>${dark ? "ライトモード" : "ダークモード"}`;
+  document.getElementById("themeToggle").innerHTML = label;
+  document.getElementById("accountTheme").innerHTML = label.replace("</span>", "</span> ") + "にする";
 }
 function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
@@ -4431,6 +4558,11 @@ function toggleTheme() {
     }
   }
   fetchData();
+  if (!canAskMember() || !readLogin()) return;
+  if (location.hash === "#account") { // ツールのページのメニューから来た
+    history.replaceState(null, "", location.pathname);
+    openSection("account");
+  } else if (!localStorage.getItem(ACCOUNT_KEY)) loadAccount(); // メニューに出す名前を受け取る
 })();
 
 // ---- 新しい版への自動更新 ----

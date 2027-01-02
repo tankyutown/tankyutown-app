@@ -21,7 +21,25 @@
     return a;
   };
 
-  const head = el('header', 'app-header'), home = el('a', 'app-home'), logo = el('img'), menu = el('div', 'app-menu'), btn = el('button', 'app-menu-btn'), list = el('nav', 'app-list'), theme = el('button', 'app-item');
+  const head = el('header', 'app-header'), home = el('a', 'app-home'), logo = el('img'), menu = el('div', 'app-menu'), btn = el('button', 'app-menu-btn'), list = el('nav', 'app-list'), theme = el('button', 'app-item'), account = el('a', 'app-item app-account');
+  account.href = './#account';
+  // Discord でログインした人だけに、いちばん上に出す（名前と写真は index.html が端末に覚え、ログアウトで消す）
+  const showAccount = () => {
+    let who = null;
+    try { who = JSON.parse(localStorage.getItem('loginAccount')); } catch (e) { /* 読めないときは出さない */ }
+    account.hidden = !who;
+    if (!who) return;
+    const short = (who.name || '👤').slice(0, 2), face = el('span', 'app-face', short), text = el('span');
+    if (/^https:/.test(who.photo || '')) {
+      const img = el('img');
+      img.alt = '';
+      img.onerror = () => face.replaceChildren(short);
+      img.src = who.photo;
+      face.replaceChildren(img);
+    }
+    text.append(el('b', '', who.name || 'アカウント'), el('small', '', 'Discordでログイン中'));
+    account.replaceChildren(face, text);
+  };
   home.href = './';
   logo.src = 'images/qtan-icon.png';
   logo.alt = '';
@@ -35,6 +53,7 @@
   const isDark = () => (root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
   const toggle = open => {
     list.hidden = !open;
+    if (open) showAccount();
     btn.setAttribute('aria-expanded', String(open));
     fill(theme, isDark() ? '☀️' : '🌙', isDark() ? 'ライトモード' : 'ダークモード');   // 押すとどうなるかを書く
   };
@@ -48,7 +67,7 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !list.hidden) { toggle(false); btn.focus(); } });
   addEventListener('pageshow', () => toggle(false));   // 「戻る」で帰ってきたとき、開いたままにしない
 
-  list.append(link(['🏠', 'トップにもどる', './']), theme, el('hr'), ...TOOLS.map(t => link(t)), el('hr'), link(STAFF, ' app-staff'));
+  list.append(account, link(['🏠', 'トップにもどる', './']), theme, el('hr'), ...TOOLS.map(t => link(t)), el('hr'), link(STAFF, ' app-staff'));
   toggle(false);
   menu.append(btn, list);
   head.append(home, menu);

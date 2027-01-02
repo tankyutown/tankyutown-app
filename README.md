@@ -14,7 +14,7 @@
 | `quiz.html` | 「このメンバーだれ？クイズ」。右上のメニュー（「メンバークイズ」）から開く |
 | `links.html` | 「リンク集」。右上のメニューから開く。中身はシート「リンク集」に運営が書く |
 | `tools.css`・`tools.js` | ツールのページ（`group.html`・`host.html`・`question.html`・`common.html`・`schedule.html`・`quiz.html`・`links.html`）の共通の見た目と部品（GAS への問い合わせ・「えらぶ」・コピーなど）。変えたら、全部のページを確かめ、読み込むときの番号（`?v=3`）を7つのページとも1つ増やす（端末に残った古い部品と混ざらないように） |
-| `header.css`・`header.js` | ツールのページと `staff.html` の、いちばん上の帯（「探究タウンアプリ」と右上のメニュー）。`index.html` のメニューと中身をそろえる。変えたら、読み込むときの番号（`?v=2`）を8つのページとも1つ増やす |
+| `header.css`・`header.js` | ツールのページと `staff.html` の、いちばん上の帯（「探究タウンアプリ」と右上のメニュー）。`index.html` のメニューと中身をそろえる。変えたら、読み込むときの番号（`?v=3`）を8つのページとも1つ増やす |
 | `staff.html` | 運営用の統計サイト（https://tankyutown.github.io/tankyutown-app/staff.html ）。`index.html` の右上のメニュー（三本線）の「運営用」から開ける |
 | `stats.html` | `staff.html` の前の住所。開くと `staff.html` に移るだけ（前のブックマーク用） |
 | `tests/page.test.js` | ページの確認（`node tests/page.test.js`）。GitHub に送ると Actions「テスト」が自動で流す（`.github/workflows/tests.yml`） |
@@ -59,7 +59,8 @@
 - 窓口は Supabase の `app-login`（tankyutown/tankyutown の `supabase/functions/app-login`）。`LOGIN_REDIRECT_URI` は、Discord に登録した住所・窓口の `REDIRECT_URI` と1文字も違わないようにする。
 - 入り口の画面が出ているあいだは、データを聞かない（`canAskMember`）。ログインの途中に、端末に残った古い合言葉で聞いてしまわないため。
 - メンバー用のデータは、必ず `askMember` で聞く（`askGas` を直接使わない）。だめだったときの後始末は `lostAccess`（端末と画面のデータを消して、入り口からやり直す）。
-- ログインした人は、1on1 で自分をえらばない（GAS がログインした本人に決める）。右上のメニューに「ログアウト」が出る。
+- ログインした人は、1on1 で自分をえらばない（GAS がログインした本人に決める）。右上のメニューのいちばん上に、自分の名前が出る。
+- **アカウント画面** … メニューの自分の名前から開く（`openSection("account")`。ほかのページからは `./#account`）。中身は GAS の `page=me` から、開くたびに本人の分だけを受け取る（`loadAccount`・`renderAccount`）。端末に覚えるのは、メニューに出す探究ネームと写真だけ（`ACCOUNT_KEY`。`header.js` も読む。ログアウトで消す）。ログアウトはここにある。決めごとは tankyutown/tankyutown の decisions #86。
 - `index.html` の先頭の Content-Security-Policy で、送り先（`connect-src`）を絞っている。`fetch` の相手を増やすときは足す。
 
 ## 直すとき
@@ -71,7 +72,7 @@
 - **活動地域タグ** … 探究者DBの同じ名前の列（例：🗼東京、🌆関東）をそのまま使う（Discordのメンバールームのタグと同じ列）。「、」で区切り、絵文字は省略してもよい。「なし」の人はどの地域にも入らない。並び順と絵文字は `index.html` の `REGION_TAGS`（tankyutown/tankyutown の `member_room/member_room_tags.py` の `TAGS` と同じ）。都道府県は、検索欄に入れて探す（「主な活動地域」列を見る）。
 - **開いたときの表示** … いつも「トップ」（`goHome`）。「イベント」は、今月のカレンダーから始まる。合言葉を入れたあとと、左上のロゴを押したときも同じ。開いたまま日付が変わったときは、今日のところに直す。
   メンバー一覧は、初めての端末ではカード表示・入会順（新しい順）。次からは、その端末で最後に使ったカード／マップと並び順で開く。検索とタグの絞り込みは覚えない。
-- **右上のメニュー（三本線）** … 上から「設定（最新の情報に更新・ライトモード／ダークモードの切り替え・ログアウト）→ ツール（グループ分け `group.html`・進行ツール `host.html`・問いづくりカード `question.html`・共通点さがし `common.html`・日程合わせ `schedule.html`・メンバークイズ `quiz.html`・リンク集 `links.html`）→ 運営用（`staff.html` を開く）」の順。ツールのページと運営用のページにも、`header.js` が同じメニューを出す（「最新の情報に更新」とログアウトは `index.html` だけ。代わりに「トップにもどる」がある）。便利ツールを足すときは、`index.html` と `header.js` の両方の「ツール」の所に並べる。運営用のデータを守っているのは、リンクを隠すことではなく、統計サイトの別の合言葉（`STATS_PASSPHRASE`。GAS が確認する）。`index.html` に運営用の合言葉やデータを書かない。
+- **右上のメニュー（三本線）** … 上から「アカウント（Discord でログインした人だけ）→ 設定（最新の情報に更新・ライトモード／ダークモードの切り替え）→ ツール（グループ分け `group.html`・進行ツール `host.html`・問いづくりカード `question.html`・共通点さがし `common.html`・日程合わせ `schedule.html`・メンバークイズ `quiz.html`・リンク集 `links.html`）→ 運営用（`staff.html` を開く）」の順。ツールのページと運営用のページにも、`header.js` が同じメニューを出す（「最新の情報に更新」は `index.html` だけ。代わりに「トップにもどる」がある）。便利ツールを足すときは、`index.html` と `header.js` の両方の「ツール」の所に並べる。運営用のデータを守っているのは、リンクを隠すことではなく、統計サイトの別の合言葉（`STATS_PASSPHRASE`。GAS が確認する）。`index.html` に運営用の合言葉やデータを書かない。
 - **スマホの検索・並び順・切り替え** … 1段目に検索、2段目に並び順とカード／マップ。並び順の名前の長さが変わっても、位置と大きさは動かない。
 - **トップ** … 「今日のタウンニュース」と「今日のイベント」を出す（`showHome`）。イベントは、カレンダーの予定から今日の分を出す。
   ニュースは Discord の書き方（見出し・太字・リンク・絵文字など）を `newsBlocks`・`newsInline` でほどく。文字は `textContent` で入れ、`innerHTML` は使わない。長いときはたたんで「つづきを読む」を出す（`foldNews`。広げたあとは「たたむ」になる）。

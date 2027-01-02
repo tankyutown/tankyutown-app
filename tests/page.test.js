@@ -61,7 +61,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
 {
   const group = fs.readFileSync(__dirname + '/../group.html', 'utf8');
   const tools = fs.readFileSync(__dirname + '/../tools.js', 'utf8');   // ツールのページの共通の部品
-  const menu = ['id="refreshBtn"', 'id="themeToggle"', 'id="logoutBtn"', 'id="groupLink" href="group.html"', 'id="hostLink" href="host.html"', 'id="questionLink" href="question.html"', 'id="commonLink" href="common.html"', 'id="scheduleLink" href="schedule.html"', 'id="quizLink" href="quiz.html"', 'id="linksLink" href="links.html"', 'id="staffLink"'].map((x) => html.indexOf(x));
+  const menu = ['id="accountBtn"', 'id="refreshBtn"', 'id="themeToggle"', 'id="groupLink" href="group.html"', 'id="hostLink" href="host.html"', 'id="questionLink" href="question.html"', 'id="commonLink" href="common.html"', 'id="scheduleLink" href="schedule.html"', 'id="quizLink" href="quiz.html"', 'id="linksLink" href="links.html"', 'id="staffLink"'].map((x) => html.indexOf(x));
   assert.ok(menu.every((x, i) => x > (menu[i - 1] || 0)));   // 設定 → ツール → 運営用
   assert.ok(group.includes('connect-src https://script.google.com https://*.googleusercontent.com https://aplyuvydodtifivlmcio.supabase.co;'));
   for (const name of ['APPS_SCRIPT_URL', 'LOGIN_API']) {   // index.html と同じ相手に聞く
@@ -146,10 +146,12 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   assert.deepStrictEqual(tools, inApp);
   for (const [, , href] of tools) {
     const page = read(href);
-    assert.ok(page.includes('<link rel="stylesheet" href="header.css?v=2">') && page.includes('<body>\n<script src="header.js?v=2"></script>'), href);
+    assert.ok(page.includes('<link rel="stylesheet" href="header.css?v=3">') && page.includes('<body>\n<script src="header.js?v=3"></script>'), href);
     assert.ok(!page.includes('← 探究タウンアプリにもどる'), href);
   }
   assert.ok(!/innerHTML|\bpass|discordLogin/i.test(head));
+  assert.ok(head.includes("list.append(account, ") && head.includes("'./#account'") && html.includes('location.hash === "#account"'));
+  assert.strictEqual(head.match(/getItem\('(\w+Account)'\)/)[1], html.match(/ACCOUNT_KEY = "(\w+)"/)[1]);
   // 「探究が近い人」はメニューではなく、メンバー一覧の上（トップ・イベントでは出ない .controls の中）に置く
   const at = html.indexOf('id="nearBtn"');
   assert.ok(at > html.indexOf('<div class="controls">') && at < html.indexOf('id="viewCard"') && !/近い人/.test(head));
@@ -479,6 +481,14 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     assert.strictEqual(await t.finishLogin({ code: 'c', state: kept.state, error: '', iss: 'https://discord.com' }), true);
     assert.deepStrictEqual([Object.keys(t.store), t.log.locked, t.sent[1].verifier], [['discordLogin'], false, kept.verifier]);
 
+    // 前にログインした人の名前は、ログイン・ログアウトで消える
+    const old = setup({ loginAccount: 'x', discordLoginPending: JSON.stringify({ state: 's', verifier: 'v', until: Date.now() + 1e5 }) }, () => got);
+    await old.finishLogin({ code: 'c', state: 's', error: '', iss: null });
+    assert.deepStrictEqual(Object.keys(old.store), ['discordLogin']);
+    old.store.loginAccount = 'y';
+    old.logout();
+    assert.deepStrictEqual(old.store, {});
+
     // state ちがい・控えなし（別のブラウザ）・時間切れ・発行元ちがい・やめた：窓口に聞かず、もう一度ログインを出す
     const pend = (o) => ({ discordLoginPending: JSON.stringify({ state: 's', verifier: 'v', until: Date.now() + 1e5, ...o }) });
     const back = { code: 'c', state: 's', error: '', iss: null };
@@ -620,7 +630,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     // 左からトップ・イベント・メンバー。開いたときと、合言葉を入れたあとは、トップ
     assert.ok(/function goHome\(\) \{[^}]*openSection\("home"\);\n\}/.test(html));
     assert.ok(html.indexOf('id="secHome"') < html.indexOf('id="secEvents"') && html.indexOf('id="secEvents"') < html.indexOf('id="secMembers"'));
-    assert.ok(/goHome\(\);\n\}\)\(\);\n\n[^\n]*\n\(async function start\(\) \{[\s\S]*?finishLogin\([^\n]*\n      goHome\(\);\n    \}\n  \}\n  fetchData\(\);\n\}\)\(\);/.test(html) && !/"(evMode|calView)"/.test(html));
+    assert.ok(/goHome\(\);\n\}\)\(\);\n\n[^\n]*\n\(async function start\(\) \{[\s\S]*?finishLogin\([^\n]*\n      goHome\(\);\n    \}\n  \}\n  fetchData\(\);\n/.test(html) && !/"(evMode|calView)"/.test(html));
     console.log('index.html: calendar week OK');
   }
 

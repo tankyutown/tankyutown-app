@@ -10,6 +10,7 @@ Discordのツールのリポジトリ（tankyutown/tankyutown）の `CLAUDE.md` 
 - **ページは一般公開。データは合言葉（`MEMBER_DIRECTORY_PASSPHRASE`）が合ったときだけ返す。** この確認を外したり、合言葉の前にデータやキャッシュを返したりしない。
 - データを渡す GAS は tankyutown/tankyutown の `gas/member_directory.gs`（このリポジトリには置かない）。
 - **ログインの証明・`code` を、URL・ログ・画面に出さない。** Discord ログイン（試し中）の窓口は tankyutown/tankyutown の `supabase/functions/app-login`。メンバー用のデータは `askMember` で聞く。
+- アカウント画面（`page=me`）に出すのは、ログインした本人の分だけ。だれの分かは GAS が証明から決める（ページから会員番号を送らない）。端末に新しく何かを覚えるときは、`forgetMember` で消すものにも足す。
 - **合言葉を URL に付けない。** GAS へは POST（本文）で送る。合言葉のまちがいの制限（GAS の `answerWithGuard`）を通らない入り口を作らない。
 - この Apps Script のプロジェクトの `doGet`・`doPost` は GAS の `member_directory.gs` だけ。
 - `index.html` の「🤝 1on1に誘う」は、GAS（tankyutown/tankyutown の `gas/one_on_one.gs`）と `page=oneonone` でやり取りする。返ってきた文は `textContent` で出す。
