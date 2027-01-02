@@ -3318,7 +3318,7 @@ function renderAccount() {
   by("accountIntroLink").hidden = !intro;
   if (intro) by("accountIntroLink").href = intro;
   by("accountIntroNote").textContent = intro
-    ? "自分の投稿がひらきます。スマホは投稿を長押し、パソコンは投稿にカーソルを合わせて、「編集」をえらんでください。Discordで直しても、このアプリの表示は自動では変わりません。アプリのほうも直したいときは、運営に声をかけてください。"
+    ? "自分の投稿がひらきます。スマホは投稿を長押し、パソコンは投稿にカーソルを合わせて、「編集」をえらんでください。直した内容は、次の日の朝にこのアプリにも反映されます（運営の確認が要るときは、少しかかります）。"
     : account && !account.introReady ? "自己紹介へのリンクは、いま準備中です。"
     : "自己紹介の投稿が見つかりませんでした。直したいときは、運営に声をかけてください。";
 }
