@@ -3282,7 +3282,7 @@ function showNear(more) {
     const b = evEl("button", "near-member"), text = evEl("span");
     b.type = "button";
     const say = (head, tags) => tags.length ? [evEl("span", "near-why", head + tags.slice(0, 4).join("・"))] : [];
-    text.append(evEl("b", "", x.m.tanq + " さん"), ...say("おなじタグ：", x.same), ...say("あなたのタグが紹介文に：", x.mine), ...say("あなたの紹介文にあるタグ：", x.theirs));
+    text.append(evEl("b", "", x.m.tanq || "メンバー"), ...say("おなじタグ：", x.same), ...say("あなたのタグが紹介文に：", x.mine), ...say("あなたの紹介文にあるタグ：", x.theirs));
     b.append(makeAvatar({ ...x.m, name: x.m.tanq }), text);   // 写真が無い人の頭文字に、本名を使わない
     b.onclick = () => { document.getElementById("nearDialog").close(); openPopup(x.m); };
     return b;

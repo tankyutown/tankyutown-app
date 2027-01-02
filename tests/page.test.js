@@ -191,6 +191,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   assert.deepStrictEqual(got.map((x) => x.m.tanq).sort(), ['A', 'B', 'C', 'D', 'E']);
   assert.deepStrictEqual([got.find((x) => x.m.tanq === 'D').mine, got.find((x) => x.m.tanq === 'E').theirs], [['宇宙'], ['写真']]);
   assert.deepStrictEqual(near(m('x', []), all), []);
+  assert.ok(!/さん"/.test(html));   // 名前に「さん」を付けない（お誕生日の欄も、近い人も）
 
   // クイズ：× の人は、正解にも選択肢にも出ない。名前は隠す。答えは1つに決まる。ひとまわりするまで同じ人は出ない
   const consts = quiz.match(/const CHOICES[^\n]*/)[0];
