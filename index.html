@@ -948,7 +948,7 @@ body.home-mode .home-view { display: grid; }
 @media (max-width: 800px) {
   .home-view { grid-template-columns: minmax(0, 1fr); }
   .home-main { --rest: 434px; --note: 0px; }
-  .home-main:has(#homeBirthday:not([hidden])) { --rest: 596px; }
+  .home-main:has(#homeBirthday:not([hidden])) { --rest: 576px; }
   .home-main:has(.home-note) { --note: 60px; }
   .news-body.folded { max-height: clamp(88px, calc(100vh - var(--rest) - var(--note)), 340px); max-height: clamp(88px, calc(100svh - var(--rest) - var(--note)), 340px); }
 }
@@ -2130,15 +2130,17 @@ function makeAvatar(m, cls="") {
 function initials(name) { return name.replace(/\s/g,"").slice(0,2); }
  
 // ---- カード表示 ----
-// メンバー1人のカード。一覧と、トップの「今日お誕生日のメンバー」で同じものを使う
-function makeMemberCard(m) {
+// メンバー1人のカード。一覧と、トップの「今日お誕生日のメンバー」で同じものを使う。
+// tanqOnly なら、アイコンと探究ネームだけにする（本名・世代・タグは出さない）
+function makeMemberCard(m, tanqOnly) {
   const card = document.createElement("div");
   card.className = "member-card";
   card.onclick = () => openPopup(m);
-  card.appendChild(makeAvatar(m));
+  // 写真が無い人のアイコンには名前の頭文字が出るので、tanqOnly では本名の代わりに探究ネームを渡す
+  card.appendChild(makeAvatar(tanqOnly ? { ...m, name: m.tanq } : m));
   const info = document.createElement("div");
   info.className = "card-info";
-  info.innerHTML = `
+  info.innerHTML = tanqOnly ? `<div class="card-name">${escapeHtml(m.tanq || "メンバー")}</div>` : `
     <div class="card-names">
       <div class="card-name">${escapeHtml(m.tanq)}</div>
       <div class="card-tanq">${escapeHtml(m.name)}</div>
@@ -3217,12 +3219,12 @@ function birthdayMembers(members, today) {
   if (days[0] === 228 && new Date(Date.UTC(year, 1, 29)).getUTCMonth() !== 1) days.push(229);
   return members.filter(m => days.includes(birthdayToNum(m.birthday)));
 }
-// お誕生日の人がいる日だけ、枠を出す。カードはメンバー一覧と同じもの（年齢は出さない）。押すと詳細が開く
+// お誕生日の人がいる日だけ、枠を出す。カードの形はメンバー一覧と同じで、出すのはアイコンと探究ネームだけ（年齢・本名は出さない）。押すと詳細が開く
 function renderHomeBirthdays() {
   const list = birthdayMembers(allMembers, todayJst());
   document.getElementById("homeBirthday").hidden = !list.length;
   document.getElementById("homeBirthdayList").replaceChildren(...list.map(m => {
-    const b = makeMemberCard(m);
+    const b = makeMemberCard(m, true);
     b.tabIndex = 0;
     b.setAttribute("role", "button");
     b.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPopup(m); } };

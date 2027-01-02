@@ -37,7 +37,13 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   const draw = pageFn('renderHomeBirthdays');
   assert.ok(!/m\.name|m\.birthday|innerHTML/.test(draw));
   assert.ok(/id="homeNews"><\/div>\s*<\/section>\s*<section [^>]*id="homeBirthday"[^>]* hidden>/.test(html));
-  assert.ok(pageFn('renderHomeBirthdays').includes('makeMemberCard(m)') && pageFn('renderCards').includes('makeMemberCard(m)'));   // 一覧と同じカード
+  // カードは一覧と同じ部品。お誕生日の欄には、本名・世代・タグを出さない
+  assert.ok(pageFn('renderHomeBirthdays').includes('makeMemberCard(m, true)') && pageFn('renderCards').includes('makeMemberCard(m)'));
+  const card = new Function('document', 'makeAvatar', 'escapeHtml', 'openPopup', pageFn('makeMemberCard') + '; return makeMemberCard;')(
+    { createElement: () => ({ kids: [], appendChild(x) { this.kids.push(x); } }) }, (m) => ({ initials: m.name }), (s) => s, () => {});
+  const shown = (only) => JSON.stringify(card({ tanq: 'たんきゅう', name: '本名', gen: '世代', tags: ['タグ'] }, only));
+  assert.ok(/たんきゅう/.test(shown(true)) && !/本名|世代|タグ|さん/.test(shown(true)));
+  assert.ok(/たんきゅう/.test(shown()) && /本名/.test(shown()) && /世代/.test(shown()));
   console.log('index.html: birthday OK');
 }
 
