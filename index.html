@@ -43,7 +43,7 @@ const LOGIN_REDIRECT_URI = "https://tankyutown.github.io/tankyutown-app/";
 /* ============================================================
    設定エリアここまで — 以下は編集不要です
    ============================================================ */
-// Discord から戻ってきたとき（?code=…&state=…）と、試し用の入り口（?login=try）。読んだらすぐ URL から消す（履歴に残さない）
+// Discord から戻ってきたとき（?code=…&state=…）と、合言葉の人のメニューの「Discordでログイン」（?login=try）。読んだらすぐ URL から消す（履歴に残さない）
 const LOGIN_START = (() => {
   const q = new URLSearchParams(location.search);
   const back = q.has("state") && (q.has("code") || q.has("error"));
@@ -677,7 +677,7 @@ body {
 .menu-list { position: absolute; top: calc(100% + 6px); right: 0; min-width: 200px; max-height: calc(100dvh - 72px); overflow-y: auto; padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,0.15); }
 .menu-item { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px; font: inherit; font-size: 14px; text-align: left; text-decoration: none; color: var(--text); background: none; border: none; border-radius: 10px; cursor: pointer; }
 .menu-item:hover { background: var(--accent-light); }
-.menu-item[hidden] { display: none; } /* アカウントは、Discord でログインした人だけに出す */
+.menu-item[hidden] { display: none; } /* アカウントとログインは、どちらか1つだけを出す */
 .menu-account { min-height: 60px; margin-bottom: 6px; background: var(--accent-light); }
 .menu-account .avatar { flex-shrink: 0; width: 40px; height: 40px; font-size: 13px; }
 .menu-account > span { min-width: 0; max-width: 200px; }
@@ -1173,15 +1173,15 @@ body.home-mode .home-view { display: grid; }
     <img src="images/qtan-icon.png" alt="">
     <h1>探究タウンアプリ</h1>
     <p class="pass-lead">探究タウンのメンバー専用ページです</p>
-    <!-- Discord ログイン（試し中。?login=try で開くか、合言葉の欄に「discord」と入れたときだけ出す） -->
-    <div id="loginBox" hidden>
+    <!-- はじめに出すのは Discord ログイン。「合言葉でひらく」で、合言葉の画面に移れる -->
+    <div id="loginBox">
       <div class="login-lead pass-error" id="loginError" role="alert"></div>
       <button type="button" class="pass-submit" id="loginSubmit">Discordでログイン</button>
       <p class="pass-help">探究タウンに参加しているアカウントで<br>ログインしてください</p>
       <p class="pass-help">受け取るのは、IDや表示名などの基本情報だけです。<br>パスワードやメールアドレスは受け取りません</p>
       <button type="button" class="login-switch" id="loginToPass">合言葉でひらく</button>
     </div>
-    <div id="passBox">
+    <div id="passBox" hidden>
     <label for="passInput">合言葉</label>
     <div class="pass-field">
       <input type="password" id="passInput" autocomplete="current-password" autocapitalize="off" placeholder="合言葉を入力" aria-describedby="passError">
@@ -1190,6 +1190,7 @@ body.home-mode .home-view { display: grid; }
     <div class="pass-error" id="passError" role="alert"></div>
     <button type="submit" class="pass-submit" id="passSubmit">ひらく</button>
     <p class="pass-help">合言葉は、探究タウンのDiscordで<br>お知らせしています</p>
+    <button type="button" class="login-switch" id="passToLogin">Discordでログイン</button>
     </div>
   </form>
 </main>
@@ -1204,8 +1205,9 @@ body.home-mode .home-view { display: grid; }
     <div class="menu" id="menu">
       <button type="button" class="menu-btn" id="menuBtn" onclick="toggleMenu()" aria-label="メニュー" aria-expanded="false" aria-controls="menuList"><span></span><span></span><span></span></button>
       <div class="menu-list" id="menuList" hidden>
-        <!-- Discord でログインした人だけに出す（ほかのページのメニューでは header.js が出す） -->
+        <!-- Discord でログインした人はアカウント画面へ（ほかのページのメニューでは header.js が出す）。合言葉の人にはログインの入り口 -->
         <button type="button" class="menu-item menu-account" id="accountBtn" onclick="toggleMenu(false);openSection('account')" hidden></button>
+        <a class="menu-item menu-account" id="loginLink" href="./?login=try"><span aria-hidden="true">🔑</span>Discordでログイン</a>
         <button type="button" class="menu-item" id="refreshBtn" onclick="toggleMenu(false);clearCacheAndReload()"><span aria-hidden="true">🔄</span>最新の情報に更新</button>
         <button type="button" class="menu-item" id="themeToggle" onclick="toggleMenu(false);toggleTheme()"><span aria-hidden="true">🌙</span>ダークモード</button>
         <hr class="menu-sep">
@@ -1742,8 +1744,6 @@ async function submitPass(ev) {
   const input = document.getElementById("passInput");
   const pass = input.value.trim();
   if (!pass) { setPassError("empty"); input.focus(); return; }
-  // 試し用の入り口。ホーム画面に追加したアプリでは ?login=try を付けて開けないため（合言葉は8文字以上なので、重ならない）
-  if (pass.toLowerCase() === "discord") { input.value = ""; showLoginGate(""); return; }
   setPassError("");
   setPassBusy(true);
   let rows;
@@ -1770,7 +1770,9 @@ async function submitPass(ev) {
 }
 document.getElementById("passForm").onsubmit = submitPass;
 document.getElementById("loginSubmit").onclick = startLogin;
-document.getElementById("loginToPass").onclick = () => showPassGate("");
+// 合言葉で使っていた人が、ログインをやめて戻るときは、覚えている合言葉でそのまま開く
+document.getElementById("loginToPass").onclick = () => { if (localStorage.getItem(PASS_STORAGE_KEY)) location.reload(); else showPassGate(""); };
+document.getElementById("passToLogin").onclick = () => showLoginGate("");
 // Discord の画面から「戻る」で戻ったとき、押せないままのボタンを元に戻す
 window.addEventListener("pageshow", e => { if (e.persisted) setLoginBusy(""); });
 document.getElementById("passToggle").onclick = () => {
@@ -1790,7 +1792,7 @@ async function fetchData() {
   if (!canAskMember()) {
     const msg = sessionStorage.getItem("passGateMessage") || "";
     sessionStorage.removeItem("passGateMessage");
-    if (msg.startsWith("login:")) showLoginGate(msg.slice(6)); else showPassGate(msg);
+    if (msg && !msg.startsWith("login:")) showPassGate(msg); else showLoginGate(msg.slice(6)); // 合言葉が変わったときだけ、合言葉の画面から始める
     return;
   }
 
@@ -3281,6 +3283,7 @@ function accountAvatar(who) { return makeAvatar({ name: who.name || "👤", phot
 function renderAccountButton() {
   const b = document.getElementById("accountBtn"), who = keptAccount();
   b.hidden = !readLogin();
+  document.getElementById("loginLink").hidden = !b.hidden;
   const text = evEl("span", "", "");
   text.append(evEl("b", "", who.name || "アカウント"), evEl("small", "", "Discordでログイン中"));
   b.replaceChildren(accountAvatar(who), text);

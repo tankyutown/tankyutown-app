@@ -489,6 +489,15 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     assert.strictEqual(await t.finishLogin({ code: 'c', state: kept.state, error: '', iss: 'https://discord.com' }), true);
     assert.deepStrictEqual([Object.keys(t.store), t.log.locked, t.sent[1].verifier], [['discordLogin'], false, kept.verifier]);
 
+    // はじめに出すのは Discord ログイン。合言葉の画面へも移れる。合言葉が変わったときだけ、合言葉の画面から始める
+    assert.ok(html.includes('<div id="loginBox">') && html.includes('<div id="passBox" hidden>') && html.includes('id="loginToPass"') && html.includes('id="passToLogin"'));
+    const gate = new Function('msg', 'showPassGate', 'showLoginGate', html.match(/    (if \(msg && [^\n]*)/)[1]);
+    for (const [msg, want] of [['', 'login '], ['login:login_expired', 'login login_expired'], ['changed', 'pass changed']]) {
+      let got = '';
+      gate(msg, (k) => { got = 'pass ' + k; }, (k) => { got = 'login ' + k; });
+      assert.strictEqual(got, want);
+    }
+
     // 前にログインした人の名前は、ログイン・ログアウトで消える
     const old = setup({ loginAccount: 'x', discordLoginPending: JSON.stringify({ state: 's', verifier: 'v', until: Date.now() + 1e5 }) }, () => got);
     await old.finishLogin({ code: 'c', state: 's', error: '', iss: null });
