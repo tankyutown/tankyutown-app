@@ -37,6 +37,7 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   const draw = pageFn('renderHomeBirthdays');
   assert.ok(!/m\.name|m\.birthday|innerHTML/.test(draw));
   assert.ok(/id="homeNews"><\/div>\s*<\/section>\s*<section [^>]*id="homeBirthday"[^>]* hidden>/.test(html));
+  assert.ok(pageFn('renderHomeBirthdays').includes('makeMemberCard(m)') && pageFn('renderCards').includes('makeMemberCard(m)'));   // 一覧と同じカード
   console.log('index.html: birthday OK');
 }
 
