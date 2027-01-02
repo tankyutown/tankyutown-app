@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>タウンツール｜探究タウンアプリ</title>
+<!-- ツールの一覧。ツールを足すときは、ここに並べる（右上のメニューには足さない）。何も送らない・読み込まない -->
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="images/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<script>try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { /* 端末の設定に合わせる */ }</script>
+<link rel="stylesheet" href="tools.css?v=3">
+<link rel="stylesheet" href="header.css?v=4">
+<style>
+  .tools { display: flex; flex-direction: column; gap: 10px; list-style: none; }
+  .tool { display: flex; align-items: center; gap: 14px; min-height: 68px; color: inherit; text-decoration: none; }
+  .tool:hover { background: var(--glow); }
+  .tool-icon { flex-shrink: 0; font-size: 26px; line-height: 1; }
+  .tool-text { flex: 1; overflow-wrap: anywhere; }
+  .tool-name { display: block; font-size: 16px; font-weight: 700; }
+  .tool-about { display: block; font-size: 13px; color: var(--sub); }
+</style>
+</head>
+<body>
+<script src="header.js?v=4"></script>
+<main class="container">
+  <h1>🧰 タウンツール</h1>
+  <p class="subtitle">集まりや探究で使える道具です</p>
+
+  <h2 class="section-label">集まりで使う</h2>
+  <ul class="tools">
+    <li><a class="card tool" href="group.html"><span class="tool-icon" aria-hidden="true">🎲</span><span class="tool-text"><span class="tool-name">グループ分け</span><span class="tool-about">前に一緒だった人と、なるべくちがう組に分ける</span></span></a></li>
+    <li><a class="card tool" href="host.html"><span class="tool-icon" aria-hidden="true">🎤</span><span class="tool-text"><span class="tool-name">進行ツール</span><span class="tool-about">話題ガチャ・順番くじ・進行タイマー</span></span></a></li>
+    <li><a class="card tool" href="schedule.html"><span class="tool-icon" aria-hidden="true">📅</span><span class="tool-text"><span class="tool-name">日程合わせ</span><span class="tool-about">候補の日を出して、○△×で答えてもらう</span></span></a></li>
+  </ul>
+
+  <h2 class="section-label">仲間を知る</h2>
+  <ul class="tools">
+    <li><a class="card tool" href="common.html"><span class="tool-icon" aria-hidden="true">🔗</span><span class="tool-text"><span class="tool-name">共通点さがし</span><span class="tool-about">いっしょに話す人の、共通の探究タグを見つける</span></span></a></li>
+    <li><a class="card tool" href="quiz.html"><span class="tool-icon" aria-hidden="true">❓</span><span class="tool-text"><span class="tool-name">メンバークイズ</span><span class="tool-about">探究タグと趣味をヒントに、だれのことか当てる</span></span></a></li>
+  </ul>
+
+  <h2 class="section-label">探究を深める</h2>
+  <ul class="tools">
+    <li><a class="card tool" href="question.html"><span class="tool-icon" aria-hidden="true">💡</span><span class="tool-text"><span class="tool-name">問いづくりカード</span><span class="tool-about">気になる言葉から、自分の「問い」をつくる</span></span></a></li>
+  </ul>
+</main>
+</body>
+</html>

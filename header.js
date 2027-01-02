@@ -1,13 +1,8 @@
 // ツールのページと運営用のページの、いちばん上の帯（「探究タウンアプリ」と右上のメニュー）。<body> のはじめで読み込む
-// 見た目は header.css。index.html には同じメニューが直接書いてある。ツールを足すときは、両方に足す（tests/page.test.js がそろっているか確かめる）
+// 見た目は header.css。index.html には同じメニューが直接書いてある。メニューを変えるときは、両方を直す。ツールは、ここではなく tools.html に足す（tests/page.test.js がそろっているか確かめる）
 (() => {
-  const TOOLS = [
-    ['🎲', 'グループ分け', 'group.html'],
-    ['🎤', '進行ツール', 'host.html'],
-    ['💡', '問いづくりカード', 'question.html'],
-    ['🔗', '共通点さがし', 'common.html'],
-    ['📅', '日程合わせ', 'schedule.html'],
-    ['❓', 'メンバークイズ', 'quiz.html'],
+  const PAGES = [
+    ['🧰', 'タウンツール', 'tools.html'],
     ['📚', 'リンク集', 'links.html'],
   ];
   const STAFF = ['🔒', '運営用', 'staff.html'];
@@ -67,7 +62,7 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !list.hidden) { toggle(false); btn.focus(); } });
   addEventListener('pageshow', () => toggle(false));   // 「戻る」で帰ってきたとき、開いたままにしない
 
-  list.append(account, link(['🏠', 'トップにもどる', './']), theme, el('hr'), ...TOOLS.map(t => link(t)), el('hr'), link(STAFF, ' app-staff'));
+  list.append(account, link(['🏠', 'トップにもどる', './']), theme, el('hr'), ...PAGES.map(t => link(t)), el('hr'), link(STAFF, ' app-staff'));
   toggle(false);
   menu.append(btn, list);
   head.append(home, menu);

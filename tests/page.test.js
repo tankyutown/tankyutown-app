@@ -64,12 +64,12 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   console.log('index.html: region / generation tags OK');
 }
 
-// グループ分け：メニューから開ける。送り先は決めた所だけ。履歴は受け取らない
+// グループ分け：送り先は決めた所だけ。履歴は受け取らない
 {
   const group = fs.readFileSync(__dirname + '/../group.html', 'utf8');
   const tools = fs.readFileSync(__dirname + '/../tools.js', 'utf8');   // ツールのページの共通の部品
-  const menu = ['id="accountBtn"', 'id="refreshBtn"', 'id="themeToggle"', 'id="groupLink" href="group.html"', 'id="hostLink" href="host.html"', 'id="questionLink" href="question.html"', 'id="commonLink" href="common.html"', 'id="scheduleLink" href="schedule.html"', 'id="quizLink" href="quiz.html"', 'id="linksLink" href="links.html"', 'id="staffLink"'].map((x) => html.indexOf(x));
-  assert.ok(menu.every((x, i) => x > (menu[i - 1] || 0)));   // 設定 → ツール → 運営用
+  const menu = ['id="accountBtn"', 'id="refreshBtn"', 'id="themeToggle"', 'id="toolsLink" href="tools.html"', 'id="linksLink" href="links.html"', 'id="staffLink"'].map((x) => html.indexOf(x));
+  assert.ok(menu.every((x, i) => x > (menu[i - 1] || 0)));   // 設定 → タウンツール・リンク集 → 運営用
   assert.ok(group.includes('connect-src https://script.google.com https://*.googleusercontent.com https://aplyuvydodtifivlmcio.supabase.co;'));
   for (const name of ['APPS_SCRIPT_URL', 'LOGIN_API']) {   // index.html と同じ相手に聞く
     const url = (t) => t.match(new RegExp(name + ' = "([^"]+)"'))[1];
@@ -148,12 +148,18 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
 {
   const read = (f) => fs.readFileSync(__dirname + '/../' + f, 'utf8');
   const head = read('header.js');
-  const inApp = [...html.slice(html.indexOf('id="groupLink"'), html.indexOf('</header>')).matchAll(/href="([^"]+)"><span aria-hidden="true">([^<]+)<\/span>([^<]+)</g)].map((m) => [m[2], m[3], m[1]]);
-  const tools = new Function(head.match(/const TOOLS = \[[\s\S]*?\n  \];/)[0] + head.match(/const STAFF = [^\n]*/)[0] + 'return [...TOOLS, STAFF];')();
-  assert.deepStrictEqual(tools, inApp);
-  for (const [, , href] of tools) {
+  const inApp = [...html.slice(html.indexOf('id="toolsLink"'), html.indexOf('</header>')).matchAll(/href="([^"]+)"><span aria-hidden="true">([^<]+)<\/span>([^<]+)</g)].map((m) => [m[2], m[3], m[1]]);
+  const menu = new Function(head.match(/const PAGES = \[[\s\S]*?\n  \];/)[0] + head.match(/const STAFF = [^\n]*/)[0] + 'return [...PAGES, STAFF];')();
+  assert.deepStrictEqual(menu, inApp);
+  // ツールは「タウンツール」に並べる。共通の部品を使うページが、どれも載っていること（載せ忘れると、開く道が無くなる）
+  const shelf = read('tools.html');
+  const listed = [...shelf.matchAll(/<a class="card tool" href="([^"]+)"><span class="tool-icon" aria-hidden="true">[^<]+<\/span><span class="tool-text"><span class="tool-name">[^<]+<\/span><span class="tool-about">[^<]+</g)].map((m) => m[1]);
+  const made = fs.readdirSync(__dirname + '/..').filter((f) => /\.html$/.test(f) && /<script src="tools\.js/.test(read(f)) && !['links.html', 'staff.html'].includes(f));
+  assert.deepStrictEqual([...listed].sort(), made.sort());
+  assert.ok(shelf.includes("connect-src 'none'"));
+  for (const href of [...menu.map((m) => m[2]), ...listed]) {
     const page = read(href);
-    assert.ok(page.includes('<link rel="stylesheet" href="header.css?v=3">') && page.includes('<body>\n<script src="header.js?v=3"></script>'), href);
+    assert.ok(page.includes('<link rel="stylesheet" href="header.css?v=4">') && page.includes('<body>\n<script src="header.js?v=4"></script>'), href);
     assert.ok(!page.includes('← 探究タウンアプリにもどる'), href);
   }
   assert.ok(!/innerHTML|\bpass|discordLogin/i.test(head));
@@ -337,8 +343,8 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   assert.ok(csp(common).includes('connect-src https://script.google.com https://*.googleusercontent.com https://aplyuvydodtifivlmcio.supabase.co;'));
   assert.ok(!/innerHTML|\bask\(|fetch\(|localStorage\.set/.test(question + common) && !/remember\(/.test(question + common));
   // 部品を変えたとき、古い tools.js が端末に残っていても混ざらないよう、全部のページで同じ番号を付ける
-  const vers = ['group.html', 'host.html', 'question.html', 'common.html', 'quiz.html', 'schedule.html', 'links.html'].flatMap((f) => [...read(f).matchAll(/tools\.(?:js|css)\?v=(\d+)/g)].map((m) => m[1]));
-  assert.deepStrictEqual([vers.length, new Set(vers).size], [14, 1]);
+  const vers = ['group.html', 'host.html', 'question.html', 'common.html', 'quiz.html', 'schedule.html', 'links.html', 'tools.html'].flatMap((f) => [...read(f).matchAll(/tools\.(?:js|css)\?v=(\d+)/g)].map((m) => m[1]));
+  assert.deepStrictEqual([vers.length, new Set(vers).size], [15, 1]);
 
   const q = new Function(shuffle + question.slice(question.indexOf('  const LENSES = '), question.indexOf('  const used = ')) + 'return { LENSES, takeThree, fillWord };')();
   assert.ok(q.LENSES.length === 12 && q.LENSES.every(([, t]) => t.split('○○').length === 2));

@@ -21,7 +21,7 @@ Discordのツールのリポジトリ（tankyutown/tankyutown）の `CLAUDE.md` 
 - `schedule.html`（日程合わせ）は、文をつくるだけなら何も送らない。答えを集めるときだけ GAS（`page=datepoll`、`gas/date_poll.gs`）に送る。
 - **合言葉が変わった・ログインが切れたときの案内は、どのツールでも同じにする。** GAS に聞いて断られたところでは、必ず `tools.js` の `tellFailure`（`showError` なら3つ目の引数）を使う（「少し待って」とだけ書かない）。
 - ツールのページの共通の部品は `tools.js`・`tools.css`。変えたら、全部のツールのページを確かめ、`?v=` の番号を全ページそろえて増やす。
-- いちばん上の帯と右上のメニューは、どのページにも出す（`index.html` は直接、ほかは `header.js`・`header.css`）。ツールを足すときは両方に足す。新しいページにも `header.js` を読み込む。
+- いちばん上の帯と右上のメニューは、どのページにも出す（`index.html` は直接、ほかは `header.js`・`header.css`）。メニューを変えるときは両方を直す。**ツールを足すときは、メニューではなく `tools.html`（タウンツール）に並べる。** 新しいページにも `header.js` を読み込む。
 - `staff.html` は運営用の統計サイト。GAS とは `page=stats` でやり取りする（GAS 側は tankyutown/tankyutown の `gas/stats.gs`）。このリポジトリは公開なので、本物の数字を書かない。発信用の「5名未満はまとめる」を外さない。「運営」ロールがあるかの判断は GAS がする（ページの側だけで隠して済ませない）。
 - 変えたら `node tests/page.test.js` を流す。GitHub に送ると Actions「テスト」も流れるので、結果を確かめる。ページはブラウザで開いて、偽のデータで表示を確かめる。
 - メンバーが書いた文字（名前・タグ・リンクなど）を `innerHTML` に入れるときは、必ず `escapeHtml()` を通す。リンクは http/https のものだけにする。

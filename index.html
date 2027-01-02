@@ -1211,13 +1211,8 @@ body.home-mode .home-view { display: grid; }
         <button type="button" class="menu-item" id="refreshBtn" onclick="toggleMenu(false);clearCacheAndReload()"><span aria-hidden="true">🔄</span>最新の情報に更新</button>
         <button type="button" class="menu-item" id="themeToggle" onclick="toggleMenu(false);toggleTheme()"><span aria-hidden="true">🌙</span>ダークモード</button>
         <hr class="menu-sep">
-        <!-- 並びは「設定 → ツール → 運営用」。便利ツールを足すときは、ここと header.js（ほかのページのメニュー）の両方に並べる -->
-        <a class="menu-item" id="groupLink" href="group.html"><span aria-hidden="true">🎲</span>グループ分け</a>
-        <a class="menu-item" id="hostLink" href="host.html"><span aria-hidden="true">🎤</span>進行ツール</a>
-        <a class="menu-item" id="questionLink" href="question.html"><span aria-hidden="true">💡</span>問いづくりカード</a>
-        <a class="menu-item" id="commonLink" href="common.html"><span aria-hidden="true">🔗</span>共通点さがし</a>
-        <a class="menu-item" id="scheduleLink" href="schedule.html"><span aria-hidden="true">📅</span>日程合わせ</a>
-        <a class="menu-item" id="quizLink" href="quiz.html"><span aria-hidden="true">❓</span>メンバークイズ</a>
+        <!-- 並びは「設定 → タウンツール・リンク集 → 運営用」。変えるときは header.js（ほかのページのメニュー）も直す。ツールは tools.html に足す -->
+        <a class="menu-item" id="toolsLink" href="tools.html"><span aria-hidden="true">🧰</span>タウンツール</a>
         <a class="menu-item" id="linksLink" href="links.html"><span aria-hidden="true">📚</span>リンク集</a>
         <hr class="menu-sep">
         <!-- 運営用のページ。ここからは開くだけ。合言葉（探究タウンアプリとは別）の確認は、開いた先と GAS が行う -->
