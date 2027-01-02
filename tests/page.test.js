@@ -287,10 +287,10 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   console.log('host.html: OK');
 }
 
-// 合言葉が変わったときの案内：GAS に聞くページは、どれも共通の部品で知らせる
+// 合言葉が変わったときの案内：GAS に聞くページは、どれも共通の部品で知らせる（staff.html は、その場で入り口の画面を出す。decisions #77）
 {
   const read = (f) => fs.readFileSync(__dirname + '/../' + f, 'utf8'), tools = read('tools.js');
-  const askers = fs.readdirSync(__dirname + '/..').filter((f) => /\.html$/.test(f) && /tools\.js/.test(read(f)) && /\bask\(|loadMemberNames\(/.test(read(f)));
+  const askers = fs.readdirSync(__dirname + '/..').filter((f) => /\.html$/.test(f) && f !== 'staff.html' && /tools\.js/.test(read(f)) && /\bask\(|loadMemberNames\(/.test(read(f)));
   assert.deepStrictEqual(askers.sort(), ['common.html', 'group.html', 'links.html', 'quiz.html', 'schedule.html']);
   for (const f of askers) {
     assert.ok(/tellFailure\(/.test(read(f)), f);
@@ -794,6 +794,29 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
   assert.ok(stats.includes('<header id="head" hidden>') && stats.includes('<div id="app" hidden>'));
   const gate = stats.slice(stats.indexOf('<form id="gate"'), stats.indexOf('</form>'));
   assert.ok(gate.includes('<h1>運営用</h1>') && !/統計|集計/.test(gate));
+  // ログインしている人は「運営」ロールで開く。判断は GAS がする。運営でない人には、合言葉の欄も出さない
+  {
+    const code = stats.slice(stats.indexOf('const stored='), stats.indexOf("$('peek').onclick")) + 'return loadByLogin();';
+    const run = async (answer, saved) => {
+      const byId = {}, go = {}, log = { started: 0, sent: [] };
+      const $ = (id) => byId[id] || (byId[id] = { querySelector: () => go });
+      const store = saved ? { statsPass: saved } : {};
+      await new Function('$', 'PASS_KEY', 'APPS_SCRIPT_URL', 'localStorage', 'ask', 'start', 'fetch', code)($, 'statsPass', 'u',
+        { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } },
+        async (p) => { log.sent.push(p); if (answer === 'down') throw new Error(); return answer; }, () => { log.started++; },
+        async (u, o) => ({ ok: true, json: async () => ({ pass: o.body.get('pass') }) }));
+      return [log.started, !!byId.passPart.hidden, byId.msg.textContent, store.statsPass, log.sent];
+    };
+    const ask1 = [{ page: 'stats' }];
+    assert.deepStrictEqual((await run({ months: [] }, 'p')).filter((x, i) => i !== 1 && i !== 2), [1, undefined, ask1]);
+    for (const error of ['staff_only', 'not_allowed']) assert.deepStrictEqual(await run({ error }, 'p'), [0, true, 'このページは、「運営」ロールの人だけがひらけます。', 'p', ask1]);
+    assert.deepStrictEqual((await run({ error: 'login_expired' })).slice(0, 3), [0, false, 'ログインが切れました。もう一度ログインしてください。']);
+    assert.deepStrictEqual((await run('down')).slice(0, 2), [0, true]);
+    assert.deepStrictEqual((await run({ error: 'wrong_passphrase' }, 'p')).slice(0, 1), [1]);   // GAS が前の版のあいだは、覚えている合言葉で開く
+    assert.deepStrictEqual((await run({ error: 'wrong_passphrase' })).slice(0, 2), [0, false]);
+    const v = (f) => fs.readFileSync(__dirname + '/../' + f, 'utf8').match(/tools\.js\?v=(\d+)/)[1];
+    assert.strictEqual(v('staff.html'), v('links.html'));
+  }
   // 前の住所は、今の住所へ移すだけ
   const old = fs.readFileSync(__dirname + '/../stats.html', 'utf8');
   assert.ok(old.includes("location.replace('staff.html' + location.search)") && !/統計|集計/.test(old));

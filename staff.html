@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>運営用</title>
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline'; connect-src https://script.google.com https://*.googleusercontent.com https://aplyuvydodtifivlmcio.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <link rel="icon" href="images/favicon.png">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
@@ -42,7 +43,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size
 td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left}
 th{position:sticky;top:0;background:var(--card)}
 figure{margin:0}figure img{width:100%;display:block;border-radius:22px;border:1px solid var(--line);box-shadow:0 10px 26px var(--shadow)}figcaption{font-size:14px;color:var(--sub);padding:8px 2px}
-form[hidden],header[hidden]{display:none}
+form[hidden],header[hidden],#gate [hidden]{display:none!important}#byLogin{display:inline-block;margin-top:18px;padding:10px;font-size:14px;color:var(--c1)}
 #gate{display:flex;min-height:calc(100dvh - 76px);padding:32px 24px}#gate[hidden]{display:none}
 .gate-in{margin:auto;width:100%;max-width:340px;text-align:center}.gate-in img{width:84px;height:84px;border-radius:50%}
 .gate-in h1{font-size:24px;font-weight:700;letter-spacing:.1em;margin:12px 0 4px}.gate-lead{margin:0;font-size:14px;color:var(--sub)}
@@ -68,13 +69,15 @@ footer{max-width:1072px;margin:auto;padding:8px 16px 48px;font-size:13px;color:v
 <div class="kpis" id="kpis"></div></div></header>
 <!-- 合言葉の画面。探究タウンアプリ（index.html）の入口と同じ見た目。何のページかは、合言葉が合うまで書かない -->
 <form id="gate" autocomplete="off" hidden><div class="gate-in"><img alt="" src="images/qtan-icon.png"><h1>運営用</h1><p class="gate-lead">探究タウンの運営専用ページです</p>
-<label for="pass">合言葉</label><div class="field"><input type="password" id="pass" autocapitalize="off" placeholder="合言葉を入力" aria-describedby="msg"><button type="button" id="peek" aria-label="入力した文字を表示">表示</button></div>
-<p id="msg" role="status"></p><button class="go">ひらく</button></div></form>
+<div id="passPart"><label for="pass">合言葉</label><div class="field"><input type="password" id="pass" autocapitalize="off" placeholder="合言葉を入力" aria-describedby="msg"><button type="button" id="peek" aria-label="入力した文字を表示">表示</button></div>
+</div><p id="msg" role="status"></p><button class="go">ひらく</button><a id="byLogin" href="./?login=try">Discordでログイン</a></div></form>
 <div id="app" hidden><div class="bar"><div class="seg" id="tabs"><button data-v="pub">発信用</button><button data-v="ops">運営用</button></div>
 <div class="seg" id="period"><button data-v="0">全期間</button><button data-v="12">この1年</button></div>
 <div class="seg" id="shape"><button data-v="sq">正方形</button><button data-v="tall">縦長</button><button data-v="wide">横長</button></div></div>
 <main><section id="ops"></section><section id="pub" hidden></section></main>
 <footer>会員数・入退会・イベント数は「年表」シート、世代と活動拠点は「探究者DB」シートを集計して表示します。タウンニュースは「統計グラフ」「集計表」、参加人数は Notion の記録です（古い分は「TYT・BAR」「その他」シート）。活動拠点は、複数書いている人も最初の1つで数えます。発信用では、5名未満の項目をほかの項目とまとめます。</footer></div>
+<!-- GAS への問い合わせとログインの部品（ask・readLogin） -->
+<script src="tools.js?v=3"></script>
 <script>{
 try{const t=localStorage.getItem('theme');if(t=='light'||t=='dark')document.documentElement.dataset.theme=t}catch(e){}   // 探究タウンアプリで選んだライト／ダークに合わせる
 const $=i=>document.getElementById(i);
@@ -232,7 +235,17 @@ $('asof').textContent=DEMO?'見本の画面です。数字はすべて架空で�
 $('kpis').innerHTML=[['現在の会員数',N,'名'],['今月の入会',L.i,'名'],['イベント累計',sum(M,'on')+sum(M,'re'),'回']].map(([a,n,u])=>`<div><span>${a}</span><div class="num">${n}<small>${u}</small></div></div>`).join('');
 document.title='探究タウンの統計';$('gate').hidden=true;$('head').hidden=$('app').hidden=false;render();fonts()}
 const stored=v=>{try{if(v===undefined)return localStorage.getItem(PASS_KEY);v?localStorage.setItem(PASS_KEY,v):localStorage.removeItem(PASS_KEY)}catch(e){}return null};
-const gate=(m,wait)=>{$('head').hidden=$('app').hidden=true;$('gate').hidden=false;$('msg').textContent=m||'';$('msg').className=wait?'wait':'';$('gate').querySelector('.go').disabled=!!wait};
+// shut … ログインしているが運営でない人。合言葉の欄も出さない
+const gate=(m,wait,shut)=>{$('passPart').hidden=$('gate').querySelector('.go').hidden=$('byLogin').hidden=!!shut;$('head').hidden=$('app').hidden=true;$('gate').hidden=false;$('msg').textContent=m||'';$('msg').className=wait?'wait':'';$('gate').querySelector('.go').disabled=!!wait};
+const LATE='読み込めませんでした。通信の状態を確かめて、開き直してください。';
+// Discord でログインしている人：「運営」ロールがあるかは GAS が確かめる
+async function loadByLogin(){gate('読み込み中…',true,true);let d;
+try{d=await ask({page:'stats'})}catch(e){return gate(LATE,false,true)}
+if(!d.error){stored('');return start(d)}   // もう合言葉は使わないので、端末に残さない
+if(d.error=='staff_only'||d.error=='not_allowed')return gate('このページは、「運営」ロールの人だけがひらけます。',false,true);
+if(d.error=='login_expired')return gate('ログインが切れました。もう一度ログインしてください。');
+if(d.error=='wrong_passphrase')return stored()?load(stored()):gate();   // GAS がまだ前の版。合言葉でひらく
+gate(d.error=='server_error'?'集計できませんでした：'+(d.message||''):LATE,false,true)}
 async function load(pass){gate('読み込み中…',true);
 try{const res=await fetch(APPS_SCRIPT_URL,{method:'POST',body:new URLSearchParams({page:'stats',pass})});if(!res.ok)throw new Error('通信に失敗しました（'+res.status+'）');const d=await res.json();
 if(d.error=='wrong_passphrase'){const was=stored()===pass;stored('');return gate(was?'合言葉が変わったようです。新しい合言葉を入れてください。':'合言葉が違います。もう一度入れてください。')}
@@ -245,7 +258,7 @@ $('peek').onclick=()=>{const show=$('pass').type=='password';$('pass').type=show
 $('gate').onsubmit=e=>{e.preventDefault();const v=$('pass').value.trim();if(v)load(v)};
 function fonts(){const words=[...new Set(document.body.textContent+JSON.stringify(ALL)+shown('pub').flatMap(g=>g[1]).map(id=>{const t=posterText(id);return JSON.stringify([t.big,t.title,t.when,t.more,CH[id].key])}).join('')+'0123456789%〜年月時点名回か小・中学生その他見本の数字です探究タウン')].join('').replace(/\s/g,'');   // 画像の中だけに出る文字も読み込む
 Promise.all([document.fonts.load("900 40px 'Zen Maru Gothic'",words),document.fonts.load("500 16px 'Zen Maru Gothic'",words),document.fonts.load("700 16px 'Zen Maru Gothic'",words),$('qtan').decode()].map(p=>p.catch(()=>{}))).then(render)}
-if(DEMO)start(demo());else if(stored())load(stored());else gate();
+if(DEMO)start(demo());else if(readLogin())loadByLogin();else if(stored())load(stored());else gate();
 let lastW=innerWidth;addEventListener('resize',()=>{if(innerWidth!=lastW){lastW=innerWidth;if(L&&st.tab=='ops')ops()}});
 const mo=new MutationObserver(()=>L&&st.tab=='ops'&&ops());mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>L&&st.tab=='ops'&&ops());
