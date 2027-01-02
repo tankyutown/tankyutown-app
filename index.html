@@ -708,7 +708,8 @@ body {
 
 /* ---- 合言葉の画面 ---- 合言葉が合うまでは、この画面だけを出す（html に locked が付いているあいだ） */
 .pass-gate { display: none; }
-html.locked .header, html.locked .controls, html.locked .view, html.locked .overlay { display: none !important; }
+/* 隠すものを1つずつ挙げると、あとから足した部品が下に写り込むので、この画面以外をまとめて隠す */
+html.locked body > :not(.pass-gate) { display: none !important; }
 html.locked .pass-gate { display: flex; min-height: 100vh; min-height: 100dvh; padding: 32px 24px; }
 .pass-inner { margin: auto; width: 100%; max-width: 340px; text-align: center; }
 .pass-inner > img { width: 84px; height: 84px; border-radius: 50%; }

@@ -409,6 +409,9 @@ console.log('index.html: FIELD_MAP OK', keys.length, 'columns');
     const back = open('?code=c&state=s&iss=https%3A%2F%2Fdiscord.com', pass);
     assert.deepStrictEqual([back.locked, back.url, back.start.back], [true, '/app/', { code: 'c', state: 's', error: '', iss: 'https://discord.com' }]);
     assert.deepStrictEqual([open('?x=1').url, open('?x=1').start.back], [null, null]);
+    // 入り口の画面のあいだは、ほかの部品を全部隠す（名前を挙げて隠すと、あとから足した部品が下に写り込む）
+    assert(html.includes('html.locked body > :not(.pass-gate) { display: none !important; }'));
+    assert(/<body>\s*(<!--[\s\S]*?-->\s*)*<main class="pass-gate" id="passGate">/.test(html));
   }
   const code = html.slice(html.indexOf('const PASS_MESSAGES = {'), html.indexOf('document.getElementById("passForm").onsubmit'));
   const run = async (answer, typed) => {
